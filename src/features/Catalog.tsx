@@ -136,7 +136,8 @@ export function HomeScreen() {
           Reúna até 10 pessoas e escolha entre 11 minijogos de blefe, desenho e estratégia.
         </Txt>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 9, marginTop: 4 }}>
-          <Button label="Criar sala" icon={Plus} onPress={() => router.push('/create')}/>
+          <Button label="Jogar online" onPress={() => router.push('/online')}/>
+          <Button label="Criar sala local" icon={Plus} kind="secondary" onPress={() => router.push('/create')}/>
           <Button label="Entrar com código" icon={DoorOpen} kind="secondary" onPress={() => router.push('/join')}
             style={{ backgroundColor: '#18342C', borderColor: '#376458' }}/>
         </View>

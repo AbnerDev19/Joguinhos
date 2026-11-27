@@ -1,0 +1,4 @@
+project_id = "caos"
+
+[functions.caos-sintonia]
+verify_jwt = false

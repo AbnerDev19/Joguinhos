@@ -40,3 +40,21 @@ npm test
 ## Publicar e gerar versões mobile
 
 O projeto inclui a configuração de deploy no Vercel e workflows do GitHub Actions para Android e iOS. [Guia de publicação](RELEASE.md)
+
+## Sintonia online
+
+Abra **Jogar online**, crie uma sala e passe o código para uma pessoa. A dupla joga três rodadas em aparelhos separados. Cada navegador guarda sua própria sessão para reabrir a sala.
+
+O app usa a função `caos-sintonia` do projeto Supabase configurado. Para usar outro projeto, defina `EXPO_PUBLIC_SUPABASE_URL` e, se o gateway exigir, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ao gerar o app. A função usa as credenciais fornecidas pelo ambiente de execução. Execute apenas a migração deste app no projeto de destino.
+
+As respostas ficam no servidor até a revelação. A tabela é exclusiva da função. O acesso à sala depende do código e, para jogar depois de entrar, da credencial individual do aparelho. O app consulta novas jogadas a cada dois segundos. Salas expiram depois de seis horas. Os demais jogos continuam no modo local.
+
+Para redeploy da função via CLI, gere o arquivo de entrada com as dependências incorporadas. Rode os comandos na raiz do repositório depois de configurar a CLI do Supabase.
+
+```sh
+pasta=$(mktemp -d)
+mkdir -p "$pasta/supabase/functions/caos-sintonia"
+cp supabase/config.toml "$pasta/supabase/config.toml"
+./node_modules/.bin/esbuild supabase/functions/caos-sintonia/index.ts --bundle --platform=neutral --format=esm --target=es2022 --outfile="$pasta/supabase/functions/caos-sintonia/index.ts"
+supabase --workdir "$pasta" functions deploy caos-sintonia --project-ref SEU_PROJECT_REF
+```

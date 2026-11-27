@@ -73,7 +73,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </Pressable>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 15 }}>
             {Platform.OS === 'web' && sourceArchive && <Button label="Baixar código-fonte" icon={Download} kind="ghost" compact onPress={() => { void Linking.openURL(sourceArchive); }}/>}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Wifi color={colors.primary} size={14}/><Txt variant="small">Simulação local</Txt></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Wifi color={colors.primary} size={14}/><Txt variant="small">{pathname === '/online' ? 'Sala online' : 'Simulação local'}</Txt></View>
           </View>
         </View>
       </View>
