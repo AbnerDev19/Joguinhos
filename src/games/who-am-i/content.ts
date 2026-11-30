@@ -1,4 +1,14 @@
 export const identities: Readonly<Record<string, readonly string[]>> = {
+  "Personagens da festa": [
+    "DJ",
+    "Mestre de cerimônias",
+    "Animador de festa",
+    "Fotógrafo de casamento",
+    "Organizador de excursão",
+    "Confeiteiro",
+    "Mímico",
+    "Ilusionista",
+  ],
   'Personagens': [
     'Alice do País das Maravilhas', 'Aladim', 'Ariel, a sereia', 'Bambi', 'Bela Adormecida',
     'Branca de Neve', 'Capitão Gancho', 'Chapeuzinho Vermelho', 'Cinderela', 'Curupira',

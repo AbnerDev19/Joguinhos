@@ -50,7 +50,7 @@ test('Stop fecha o formulário de todas as pessoas quando alguém usa STOP', () 
   assert.equal(state, review);
   state = game.act(state, { playerId: 'A', id: 'timeout', now: 3 });
   assert.deepEqual(state.scores, { A: 10, B: 0, C: 0 });
-  assert.equal(new Set(stopCategories).size, 40);
+  assert.equal(new Set(stopCategories).size, 48);
 });
 
 test('Stop salva o formulário atual antes de fechar a escrita do grupo', () => {

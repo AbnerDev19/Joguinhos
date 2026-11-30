@@ -1,4 +1,14 @@
 export const drawingSuggestions = {
+  "Rolês da galera": [
+    "Uma banda tocando em três carrinhos de supermercado",
+    "Uma mesa de aniversário em cima de um skate gigante",
+    "Um garçom equilibrando pipoca numa gangorra",
+    "Uma capivara tirando foto de um grupo de turistas",
+    "Quatro fantasias disputando uma única cadeira musical",
+    "Um sorvete usando um guarda-sol minúsculo",
+    "Um ventilador soprando confete para dentro do bolo",
+    "Um ônibus de excursão cheio de violões e sem bancos",
+  ],
   'Animais': [
     'Uma capivara tomando banho de mangueira', 'Um gato dentro de uma caixa minúscula',
     'Um cachorro escondendo o chinelo', 'Um pato usando um guarda-chuva', 'Uma arara no balanço',

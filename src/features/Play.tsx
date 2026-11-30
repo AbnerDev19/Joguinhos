@@ -215,9 +215,13 @@ export function PlayScreen() {
   const submit = useLocal(state => state.submit);
   const tick = useLocal(state => state.tick);
   const switchPlayer = useLocal(state => state.switchPlayer);
+  const coverOnePhone = useLocal(state => state.coverOnePhone);
+  const showOnePhone = useLocal(state => state.showOnePhone);
   const returnToLobby = useLocal(state => state.returnToLobby);
   const [now, setNow] = useState(Date.now);
-  const [covered, setCovered] = useState(false);
+  const [localCovered, setCovered] = useState(false);
+  const [openedOnePhone, setOpenedOnePhone] = useState(false);
+  const covered = match?.onePhone ? !openedOnePhone || match.handoffAt !== undefined : localCovered;
   const [end, setEnd] = useState(false);
   const feedback = useFeedback();
   const reduce = useMotionPreference();
@@ -231,6 +235,9 @@ export function PlayScreen() {
     const timeout = setInterval(update, 200);
     return () => clearInterval(timeout);
   }, [match?.id, match?.startedAt, match?.state.complete, tick]);
+  useEffect(() => {
+    if (match?.onePhone && !match.state.complete) coverOnePhone();
+  }, [match?.id, match?.onePhone, coverOnePhone]);
   useEffect(() => { if (countdown > 0) feedback('tick'); }, [countdown]);
 
   if (!match || !room) return <NoMatch/>;
@@ -240,6 +247,22 @@ export function PlayScreen() {
   const accent = gamePalette(match.gameId)[1];
   const view = !covered && player && active?.connected && !countdown ? localSync.view(match, activeId) : null;
 
+  function pickPlayer(id: string) {
+    if (id === activeId) return;
+    if (match?.onePhone) coverOnePhone(id);
+    else { setCovered(true); switchPlayer(id); }
+    feedback('tap');
+  }
+
+  function passPhone() {
+    if (!match) return;
+    const players = match.state.players;
+    const current = players.findIndex(candidate => candidate.id === activeId);
+    const others = [...players.slice(current + 1), ...players.slice(0, current)];
+    const next = others.find(candidate => localSync.view(match, candidate.id).actions?.length) ?? others[0];
+    if (next) pickPlayer(next.id);
+  }
+
   function act(action: Pick<GameAction, 'id' | 'value'>) {
     const accepted = submit(action);
     if (accepted) feedback('tap');
@@ -247,14 +270,14 @@ export function PlayScreen() {
   }
 
   return <Page maxWidth={920}>
-    <Back label="Lobby" onPress={() => router.replace('/lobby')}/>
+    <Back label={match.onePhone ? 'Partidas locais' : 'Lobby'} onPress={() => router.replace(match.onePhone ? '/local' : '/lobby')}/>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
       <View style={{ gap: 5, flexShrink: 1 }}>
         <Tag color={accent} label={match.lineup.length > 1 ? `JOGO ${match.index + 1} DE ${match.lineup.length}` : 'PARTIDA LOCAL'}/>
         <Txt variant="display">{title}</Txt>
         <Txt variant="muted">Rodada {match.state.round} · {room.name}</Txt>
       </View>
-      {remaining !== null && countdown === 0 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 10, borderRadius: 8 }}>
+      {remaining !== null && !covered && countdown === 0 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 10, borderRadius: 8 }}>
         <Clock3 size={18} color={remaining < 10 ? colors.coral : accent}/><Txt variant="small" color={remaining < 10 ? colors.coral : colors.text}>{remaining}s</Txt>
       </View>}
     </View>
@@ -265,17 +288,17 @@ export function PlayScreen() {
         <Txt style={{ fontFamily: fonts.heading, fontSize: 78, lineHeight: 86 }} color={accent}>{countdown}</Txt>
       </Animated.View>
     </Panel> : <>
-      <Players players={match.state.players} activeId={activeId} switchTo={id => {
-        if (id !== activeId) { setCovered(true); switchPlayer(id); feedback('tap'); }
-      }}/>
+      <Players players={match.state.players} activeId={activeId} switchTo={pickPlayer}/>
       {!active?.connected || !player ? <Panel>
         <Txt variant="heading">Perspectiva desconectada</Txt>
         <Button label="Reconectar" icon={Unplug} onPress={() => router.push('/connection')} style={{ alignSelf: 'flex-start' }}/>
       </Panel> : covered ? <Panel>
         <Txt variant="heading">Agora é {player.name}</Txt>
         <Txt variant="muted">Passe o dispositivo. Revele a tela quando essa pessoa estiver pronta.</Txt>
-        <Button label="Mostrar minha tela" icon={Eye} onPress={() => setCovered(false)} style={{ alignSelf: 'flex-start' }}/>
+        <Button label="Mostrar minha tela" icon={Eye} onPress={match.onePhone ? () => { showOnePhone(); setOpenedOnePhone(true); } : () => setCovered(false)} style={{ alignSelf: 'flex-start' }}/>
       </Panel> : view && <Projection key={`${match.id}:${match.gameId}:${match.state.round}:${match.state.phase}:${activeId}`} view={view} players={match.state.players} onSubmit={act}/>}
+      {match.onePhone && !covered && !match.state.complete && <Button label="Passar celular" kind="secondary" icon={ArrowRight}
+        onPress={passPhone} style={{ alignSelf: 'flex-start' }}/>}
       {match.state.complete && <Button label="Ver placar da partida" icon={ListOrdered} onPress={() => { feedback('win'); router.push('/results'); }} style={{ alignSelf: 'flex-start' }}/>}
       {!match.state.complete && activeId === room.hostId && <Button label={end ? 'Confirmar encerramento' : 'Encerrar partida'} kind={end ? 'danger' : 'ghost'} icon={Flag} compact
         onPress={() => { if (!end) { setEnd(true); return; } returnToLobby(); router.replace('/lobby'); }} style={{ alignSelf: 'flex-start' }}/>}

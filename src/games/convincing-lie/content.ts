@@ -120,6 +120,14 @@ const historyAndSport: readonly Trivia[] = [
 ];
 
 export const triviaCategories: Readonly<Record<string, readonly Trivia[]>> = {
+  'Perguntas rápidas': [
+    { question: 'Quantos lados tem um dodecágono?', answer: '12', aliases: ['Doze'] },
+    { question: 'Qual único número primo é par?', answer: '2', aliases: ['Dois'] },
+    { question: 'Qual planeta tem a Grande Mancha Vermelha?', answer: 'Júpiter' },
+    { question: 'Qual é o símbolo químico do potássio?', answer: 'K' },
+    { question: 'Qual órgão produz a bile no corpo humano?', answer: 'Fígado' },
+    { question: 'Qual peça do xadrez se move em diagonal até onde a casa estiver livre?', answer: 'Bispo' },
+  ],
   'Ciência': science,
   'Natureza': nature,
   'Geografia': geography,

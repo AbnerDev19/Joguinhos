@@ -17,6 +17,7 @@ const types = {
   '.svg': 'image/svg+xml',
   '.ttf': 'font/ttf',
   '.wav': 'audio/wav',
+  '.webmanifest': 'application/manifest+json',
   '.zip': 'application/zip',
 };
 

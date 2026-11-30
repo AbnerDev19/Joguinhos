@@ -58,3 +58,11 @@ cp supabase/config.toml "$pasta/supabase/config.toml"
 ./node_modules/.bin/esbuild supabase/functions/caos-sintonia/index.ts --bundle --platform=neutral --format=esm --target=es2022 --outfile="$pasta/supabase/functions/caos-sintonia/index.ts"
 supabase --workdir "$pasta" functions deploy caos-sintonia --project-ref SEU_PROJECT_REF
 ```
+
+## Jogar em um celular
+
+Escolha **Jogar em um celular**, selecione um dos 11 jogos e coloque os nomes. Use **Passar celular** para cobrir a tela e pausar o cronômetro. Só o próximo jogador deve tocar em **Mostrar minha tela**.
+
+No navegador, abra essa tela conectado uma vez e aguarde **Disponível offline neste navegador**. Você pode abrir o jogo de novo sem internet nesse aparelho ou adicioná-lo à tela inicial pelo menu do navegador. O modo local inclui o conteúdo no app e guarda a partida no próprio aparelho.
+
+A cópia administrativa do catálogo está em `caos_private.local_game_content` no Supabase. A migração cria a tabela privada. `npx tsx scripts/seed-local-content.ts` lista os jogos e as quantidades. Ao informar um ID como `impostor`, o mesmo comando gera o SQL de atualização correspondente a partir do conteúdo incluído no app.

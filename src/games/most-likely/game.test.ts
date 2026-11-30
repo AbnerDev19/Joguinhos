@@ -10,10 +10,10 @@ const context: GameContext = {
   customContent: ['Quem criou a playlist?', 'Quem encontrou o café?', '  quem encontrou o cafe?  '],
 }
 
-test('200 perguntas distintas estão separadas por categoria', () => {
+test('208 perguntas distintas estão separadas por categoria', () => {
   const questions = questionsIn('').map(normalize)
-  assert.equal(questions.length, 200)
-  assert.equal(new Set(questions).size, 200)
+  assert.equal(questions.length, 208)
+  assert.equal(new Set(questions).size, 208)
   assert.equal(questionsIn('Viagens').length, 20)
 })
 

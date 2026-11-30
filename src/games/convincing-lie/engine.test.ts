@@ -51,5 +51,5 @@ test('Mentira convincente avança com prazo vencido, mantém a pontuação e tem
   assert.equal(state.round, 2);
   assert.deepEqual(state.scores, { A: 0, B: 0, C: 0 });
   const questions = Object.values(triviaCategories).flat().map((prompt) => prompt.question);
-  assert.equal(new Set(questions).size, 100);
+  assert.equal(new Set(questions).size, 106);
 });

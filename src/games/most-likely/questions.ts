@@ -1,4 +1,14 @@
 const topics = {
+  "Rolês da galera": [
+    "chegar primeiro e escolher o melhor lugar da mesa",
+    "improvisar um brinde quando ninguém sabe o que dizer",
+    "virar a noite tentando ganhar uma revanche",
+    "levantar para dançar antes de tocar a música favorita",
+    "tirar a foto do grupo no momento em que todo mundo pisca",
+    "organizar uma troca de presentes que realmente dá certo",
+    "escolher o melhor sabor quando só sobra uma fatia",
+    "perceber antes de todos que o passeio caiu no dia errado",
+  ],
   'Viagens': [
     'encontrar uma praia vazia só olhando o mapa',
     'voltar de viagem com a mala cheia de comida local',

@@ -114,6 +114,10 @@ const events: EventSpec[] = [
   ['Gente na fogueira', 'Todo mundo se encontra ao anoitecer para conversar e negociar.', 'acampamento', { trade: 2, energy: -1 }],
   ['Tenda improvisada', 'Uma cobertura temporária ajuda a equipe a recuperar forças.', 'acampamento', { shelter: 1, health: 1, energy: 1 }],
   ['Escoras bem postas', 'A estrutura fica mais firme e sobra material para a próxima coleta.', 'acampamento', { shelter: 3, wood: 1 }],
+  ['Calha de bambu', 'O grupo desvia a água de uma rocha para o estoque do acampamento.', 'recursos', { water: 2, wood: -1 }],
+  ['Ponte de raízes', 'Uma árvore caída liga duas trilhas que antes exigiam uma volta longa.', 'exploração', { exploration: 2, energy: -1 }],
+  ['Abrigo de folhas largas', 'Folhas frescas reforçam o telhado antes da chuva.', 'acampamento', { shelter: 1, wood: 1 }],
+  ['Neblina ao amanhecer', 'Quem saiu cedo voltou cansado, mas trouxe alimento da beira do mangue.', 'clima', { exploration: -1, energy: -1, food: 2 }],
 ]
 
 export const islandEvents = events.map(([name, detail, kind, effect], index) => ({

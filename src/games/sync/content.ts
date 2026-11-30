@@ -1,4 +1,14 @@
 export const syncQuestions = {
+  "Rolês da galera": [
+    "Qual objeto sempre faz falta num churrasco de última hora?",
+    "Que recheio de pastel desapareceria primeiro da bandeja?",
+    "Qual desculpa é mais provável quando alguém atrasa para o rolê?",
+    "Que cor vocês escolheriam para a camiseta do grupo?",
+    "Qual brincadeira faz até quem está com vergonha entrar na roda?",
+    "Que lanche resolve uma noite em que ninguém quer cozinhar?",
+    "Qual objeto levariam para matar o tempo numa fila de uma hora?",
+    "Qual som deveria tocar quando chega a comida?",
+  ],
   'Comida e bebida': [
     'Qual sabor de pizza você pediria para dividir?', 'Que fruta vai primeiro numa salada de frutas?',
     'Que prato lembra almoço de domingo?', 'Qual salgado tem que ter numa festa?',

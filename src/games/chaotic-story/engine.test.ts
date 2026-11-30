@@ -54,6 +54,6 @@ test('permite pular por tempo, revela por trecho e compartilha todas as históri
 
 test('tem cem premissas distintas distribuídas por gênero', () => {
   const prompts = Object.values(storyPrompts).flat();
-  assert.equal(prompts.length, 100);
+  assert.equal(prompts.length, 108);
   assert.equal(new Set(prompts).size, prompts.length);
 });

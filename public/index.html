@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#101312">
     <meta name="description" content="CAOS reúne 11 minijogos de blefe, desenho e estratégia para até 10 jogadores.">
     <title>CAOS</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/caos-192.png">
     <style>
       html, body, #root { height: 100%; }
       body { margin: 0; overflow: hidden; background: #101312; }
@@ -15,5 +17,12 @@
   <body>
     <noscript>Ative o JavaScript para jogar CAOS.</noscript>
     <div id="root"></div>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/caos-sw.js", { updateViaCache: "none" }).catch(console.warn);
+        });
+      }
+    </script>
   </body>
 </html>

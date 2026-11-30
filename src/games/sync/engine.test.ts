@@ -70,8 +70,8 @@ test('faz rodízio ímpar sem repetir folgas antes de passar por todos', () => {
   }
 });
 
-test('tem 200 perguntas distintas para duplas', () => {
+test('tem 208 perguntas distintas para duplas', () => {
   const prompts = Object.values(syncQuestions).flat();
-  assert.equal(prompts.length, 200);
+  assert.equal(prompts.length, 208);
   assert.equal(new Set(prompts).size, prompts.length);
 });

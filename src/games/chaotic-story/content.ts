@@ -1,4 +1,14 @@
 export const storyPrompts = {
+  "Rolês da galera": [
+    "O convite da festa tinha um endereço diferente para cada amigo. Todos chegaram ao mesmo lugar.",
+    "O caixa da pizzaria aceitou seu pedido e devolveu um mapa no lugar do troco.",
+    "O DJ anunciou a próxima música. Era uma gravação da conversa que vocês acabaram de ter.",
+    "A foto do grupo saiu com uma pessoa a mais segurando o bilhete do próximo passeio.",
+    "O último ônibus da noite tinha um banco reservado para quem resolvesse uma charada.",
+    "Alguém trocou o prêmio da gincana por uma chave marcada com o nome do anfitrião.",
+    "A mesa de canto da lanchonete começou a se mover toda vez que alguém pedia sobremesa.",
+    "O anfitrião apagou as velas, e todos receberam a mesma mensagem de um número desconhecido.",
+  ],
   'Comédia': [
     'Seu pedido chegou à mesa errada e recebeu uma avaliação no jornal.',
     'A nova chefe apareceu para a reunião com um pato no ombro.',

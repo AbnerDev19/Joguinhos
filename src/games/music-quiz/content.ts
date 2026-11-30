@@ -34,6 +34,8 @@ const catalog: Record<Exclude<MusicGenre, 'Temas autorais'>, Row[]> = {
     ['Toxic', 'Britney Spears', 'Fácil', 'O clipe de 2004 apresenta a artista como comissária de bordo e agente secreta.', 'O título é um adjetivo de cinco letras.'],
     ['Blinding Lights', 'The Weeknd', 'Médio', 'Hit de After Hours com sintetizadores de inspiração oitentista e clipe ambientado à noite.', 'O título fala de luzes que ofuscam.'],
     ['Can’t Get You Out of My Head', 'Kylie Minogue', 'Médio', 'Hit do álbum Fever com um gancho vocal repetitivo e um clipe de visual futurista.', 'O título descreve alguém que não sai da cabeça.'],
+    ['Vogue', 'Madonna', 'Fácil', 'Single de 1990 conhecido pelo clipe em preto e branco inspirado nas pistas de dança de Nova York.', 'O título também é o nome de uma revista de moda.'],
+    ['Take On Me', 'a-ha', 'Fácil', 'Hit norueguês cujo videoclipe mistura atores e desenho a lápis.', 'O título tem três palavras curtas em inglês.'],
   ],
   Rock: [
     ['Bohemian Rhapsody', 'Queen', 'Fácil', 'A faixa passa de balada ao piano para ópera e rock pesado sem refrão convencional.', 'O título nomeia uma rapsódia.'],

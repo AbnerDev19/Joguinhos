@@ -63,8 +63,8 @@ test('termina sequências para 4 a 10 pessoas mesmo com faltas', () => {
   }
 });
 
-test('tem 150 sugestões distintas de desenho', () => {
+test('tem 158 sugestões distintas de desenho', () => {
   const prompts = Object.values(drawingSuggestions).flat();
-  assert.equal(prompts.length, 150);
+  assert.equal(prompts.length, 158);
   assert.equal(new Set(prompts).size, prompts.length);
 });

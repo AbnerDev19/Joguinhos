@@ -24,6 +24,9 @@ interface LocalStore extends LocalData {
   dismissOnboarding(): void;
   setPreference(key: keyof Preferences, value: boolean): void;
   createRoom(name: string, gameId: GameId): void;
+  startOnePhone(gameId: GameId, names: string[], rounds: number, category: string, now?: number): boolean;
+  coverOnePhone(id?: string, now?: number): void;
+  showOnePhone(now?: number): void;
   leaveRoom(): void;
   addLocalPlayer(): void;
   addSimulatedPlayers(): void;
@@ -139,6 +142,37 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
     const room = roomService.create(store.profile, name, gameId);
     return { room: { ...room, settings: { ...room.settings, gameSettings: gameSettings(gameId) } }, activeId: store.profile.id, match: null };
   }),
+  startOnePhone: (gameId, names, rounds, category, now = Date.now()) => {
+    const game = gameRegistry[gameId];
+    const cleaned = names.map(name => name.trim().slice(0, 24));
+    if (cleaned.some(name => !name) || cleaned.length < game.minPlayers || cleaned.length > 10 || ![1, 3, 5].includes(rounds)) return false;
+    const { profile } = get();
+    const host = { ...profile, name: cleaned[0] };
+    let room = roomService.create(host, 'Um celular', gameId);
+    for (const [index, name] of cleaned.slice(1).entries()) {
+      room = roomService.addPlayer(room, { id: `shared-${index}`, name, avatar: index + 1, ready: true, connected: true });
+    }
+    room = {
+      ...room,
+      settings: { ...room.settings, rounds, seconds: 90, category, gameSettings: gameSettings(gameId) },
+    };
+    const stage = newStage(room, room.players, [gameId], 0, gameId, now);
+    const match = { ...stage, onePhone: true, handoffAt: now, startedAt: now, deadline: phaseDeadline(stage, now) };
+    set({ room, activeId: host.id, match });
+    return true;
+  },
+  coverOnePhone: (id, now = Date.now()) => set(store => {
+    const { match } = store;
+    if (!match?.onePhone || (id && !match.state.players.some(player => player.id === id))) return store;
+    return { activeId: id ?? store.activeId, match: { ...match, handoffAt: match.handoffAt ?? now } };
+  }),
+  showOnePhone: (now = Date.now()) => set(store => {
+    const { match } = store;
+    if (!match?.onePhone || match.handoffAt === undefined) return store;
+    const elapsed = Math.max(0, now - match.handoffAt);
+    const deadline = match.deadline === null ? null : match.deadline + elapsed;
+    return { match: { ...match, deadline, handoffAt: undefined } };
+  }),
   leaveRoom: () => set(store => ({ room: null, match: null, activeId: store.profile.id })),
   addLocalPlayer: () => set(store => withHost(store, room => addPlayer(room, false))),
   addSimulatedPlayers: () => set(store => withHost(store, room => {
@@ -183,7 +217,7 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
   },
   submit: (action, now = Date.now()) => {
     const { room, match, activeId, history } = get();
-    if (action.id === 'timeout' || !room || !match || !room.players.some(player => player.id === activeId && player.connected) || now < match.startedAt) return false;
+    if (action.id === 'timeout' || !room || !match || match.handoffAt !== undefined || !room.players.some(player => player.id === activeId && player.connected) || now < match.startedAt) return false;
     if (match.deadline !== null && now >= match.deadline) {
       get().tick(now);
       return false;
@@ -195,7 +229,7 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
   },
   tick: (now = Date.now()) => {
     const { match, history } = get();
-    if (!match || match.deadline === null || now < match.deadline) return;
+    if (!match || match.handoffAt !== undefined || match.deadline === null || now < match.deadline) return;
     const next = localSync.apply(match, { id: 'timeout', playerId: match.state.players[0].id, now }, match.revision);
     set(recordFinished(next === match ? { ...match, deadline: null } : next, history, now));
   },

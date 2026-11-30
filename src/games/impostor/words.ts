@@ -1,4 +1,18 @@
 export const wordBank = {
+  "Rolês da galera": [
+    "Camarote",
+    "Pulseira de ingresso",
+    "Totem de fotos",
+    "Balde de gelo",
+    "Bola de espelhos",
+    "Caixa térmica",
+    "Carregador portátil",
+    "Microfone sem fio",
+    "Ficha de fliperama",
+    "Placa de reservado",
+    "Pista de patinação",
+    "Mochila de hidratação",
+  ],
   'Comidas': [
     'Lasanha',
     'Coxinha',

@@ -15,7 +15,7 @@ const context: GameContext = {
 
 test('o acervo local tem pistas distintas e áudio exclusivo dos temas originais', () => {
   const challenges = localMusicProvider.challenges()
-  assert.equal(challenges.length, 58)
+  assert.equal(challenges.length, 60)
   assert.equal(new Set(challenges.map((track) => track.id)).size, challenges.length)
   const originals = localMusicProvider.challenges('Temas autorais')
   assert.equal(originals.length, 6)

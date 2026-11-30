@@ -136,8 +136,8 @@ export function HomeScreen() {
           Reúna até 10 pessoas e escolha entre 11 minijogos de blefe, desenho e estratégia.
         </Txt>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 9, marginTop: 4 }}>
-          <Button label="Jogar online" onPress={() => router.push('/online')}/>
-          <Button label="Criar sala local" icon={Plus} kind="secondary" onPress={() => router.push('/create')}/>
+          <Button label="Jogar em um celular" icon={Plus} onPress={() => router.push('/local')}/>
+          <Button label="Jogar online" kind="secondary" onPress={() => router.push('/online')}/>
           <Button label="Entrar com código" icon={DoorOpen} kind="secondary" onPress={() => router.push('/join')}
             style={{ backgroundColor: '#18342C', borderColor: '#376458' }}/>
         </View>
@@ -180,7 +180,8 @@ export function GameDetailsScreen() {
           <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}><UsersRound color={accent} size={17}/><Txt variant="small">{game.minPlayers}–10 jogadores</Txt></View>
           <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}><Clock3 color={accent} size={17}/><Txt variant="small">{game.duration}</Txt></View>
         </View>
-        <Button label={room && room.hostId === activeId && !useLocal.getState().match ? 'Selecionar na sala' : 'Criar sala com este jogo'} onPress={start} icon={Gamepad2} style={{ alignSelf: 'flex-start' }}/>
+        <Button label="Jogar em um celular" onPress={() => router.push({ pathname: '/local', params: { game: game.id } })} icon={Gamepad2} style={{ alignSelf: 'flex-start' }}/>
+        <Button kind="secondary" label={room && room.hostId === activeId && !useLocal.getState().match ? 'Selecionar na sala' : 'Criar sala com este jogo'} onPress={start} icon={Gamepad2} style={{ alignSelf: 'flex-start' }}/>
       </View>
     </Panel>
     <Panel>

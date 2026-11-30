@@ -57,5 +57,5 @@ test('Quem sou eu? sorteia identidades únicas por rodada para dez pessoas', () 
     assert.equal(new Set(Object.values(state).map((identity) => identity.text)).size, 10);
   }
   const bank = Object.values(identities).flat();
-  assert.equal(new Set(bank).size, 200);
+  assert.equal(new Set(bank).size, 208);
 });

@@ -36,6 +36,8 @@ export interface Match {
   totals: Record<string, number>;
   deadline: number | null;
   startedAt: number;
+  onePhone?: boolean;
+  handoffAt?: number;
   revision: number;
   historySaved?: boolean;
   story?: string;

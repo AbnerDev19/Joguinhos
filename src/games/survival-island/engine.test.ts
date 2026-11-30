@@ -23,7 +23,7 @@ function all(state: IslandState, id: string, value?: string) {
 }
 
 test('eventos, inventários e cartas de objetivo permanecem determinísticos e privados', () => {
-  assert.equal(new Set(islandEvents.map((event) => event.id)).size, 100)
+  assert.equal(new Set(islandEvents.map((event) => event.id)).size, 104)
   const state = game.initial(context)
   assert.deepEqual(state, game.initial(context))
   assert.deepEqual(JSON.parse(JSON.stringify(state)), state)

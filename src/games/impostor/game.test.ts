@@ -11,10 +11,10 @@ function context(playerCount = 3, rounds = 1): GameContext {
   }
 }
 
-test('o catálogo tem 300 palavras distintas por categoria', () => {
+test('o catálogo tem 312 palavras distintas por categoria', () => {
   const words = wordsIn('').map(normalize)
-  assert.equal(words.length, 300)
-  assert.equal(new Set(words).size, 300)
+  assert.equal(words.length, 312)
+  assert.equal(new Set(words).size, 312)
   assert.ok(wordsIn('Animais').includes('Capivara'))
 })
 
