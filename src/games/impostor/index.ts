@@ -10,7 +10,7 @@ import {
 import { impostorCategories, wordsIn } from './words'
 
 interface ImpostorState extends GameState {
-  phase: 'clues' | 'discussion' | 'vote' | 'guess' | 'result'
+  phase: 'reveal' | 'clues' | 'discussion' | 'vote' | 'guess' | 'result'
   totalRounds: number
   seconds: number
   seed: number
@@ -18,7 +18,8 @@ interface ImpostorState extends GameState {
   words: string[]
   word: string
   impostors: string[]
-  clues: Record<string, string>
+  seen?: string[]
+  clues?: Record<string, string>
   ballots: Record<string, string[]>
   accused: string[]
   guesses: Record<string, string>
@@ -32,10 +33,11 @@ function startRound(state: ImpostorState): ImpostorState {
   const participants = shuffle(state.players, state.seed + state.round * 104729)
   return {
     ...state,
-    phase: 'clues',
+    phase: 'reveal',
     word: state.words[(state.round - 1) % state.words.length],
     impostors: participants.slice(0, state.count).map(player => player.id),
-    clues: {},
+    seen: [],
+    clues: undefined,
     ballots: {},
     accused: [],
     guesses: {},
@@ -85,28 +87,23 @@ function gameView(state: ImpostorState, playerId: string): GameView {
   const knownPlayer = state.players.some(player => player.id === playerId)
   const privateRole = state.impostors.includes(playerId) ? 'Você é impostor. Tente descobrir a palavra.' : `Palavra secreta: ${state.word}`
   const secret = knownPlayer ? privateRole : undefined
-  const clueEntries = state.players.filter(player => state.clues[player.id]).map(player => ({
-    label: player.name,
-    playerId: player.id,
-    value: state.clues[player.id],
-  }))
-
   switch (state.phase) {
     case 'clues':
+    case 'reveal': {
+      const seen = state.seen ?? Object.keys(state.clues ?? {})
+      const alreadySeen = seen.includes(playerId)
       return {
-        title: 'Uma dica por pessoa',
-        description: state.clues[playerId] ? 'Sua dica foi registrada.' : 'Escreva uma pista curta sem revelar a palavra.',
-        secret,
-        notes: [`${Object.keys(state.clues).length} de ${state.players.length} dicas enviadas`],
-        timeLimit: state.seconds,
-        actions: !knownPlayer || state.clues[playerId] ? [] : [{ id: 'clue', kind: 'text', label: 'Enviar dica', placeholder: 'Sua dica' }],
+        title: 'Veja sua palavra',
+        description: alreadySeen ? 'Passe o aparelho para a próxima pessoa.' : 'Veja sua palavra ou seu papel em segredo.',
+        secret: alreadySeen ? undefined : secret,
+        notes: [`${seen.length} de ${state.players.length} jogadores já viram`],
+        actions: knownPlayer && !alreadySeen ? [{ id: 'seen', kind: 'button', label: 'Já vi' }] : [],
       }
+    }
     case 'discussion':
       return {
         title: 'Hora de discutir',
-        description: 'Conversem sobre as dicas antes de votar.',
-        secret,
-        entries: clueEntries,
+        description: 'Conversem em voz alta sem revelar a palavra. Depois, abram a votação.',
         timeLimit: state.seconds,
         actions: knownPlayer ? [{ id: 'begin-vote', kind: 'button', label: 'Abrir votação' }] : [],
       }
@@ -116,9 +113,7 @@ function gameView(state: ImpostorState, playerId: string): GameView {
       return {
         title: 'Quem é impostor?',
         description: submitted ? 'Seu voto foi registrado.' : `Vote em ${state.count === 1 ? 'uma pessoa' : `${state.count} pessoas diferentes`}.`,
-        secret,
         notes: [`${votedFor.length} de ${state.count} dos seus votos registrados`],
-        entries: clueEntries,
         timeLimit: state.seconds,
         actions: submitted || !knownPlayer ? [] : [{
           id: 'vote',
@@ -169,7 +164,7 @@ function gameView(state: ImpostorState, playerId: string): GameView {
 export const game: GameModule<ImpostorState> = {
   id: 'impostor',
   title: 'O Impostor',
-  description: 'Dê uma pista sem entregar a palavra. Depois, descubra quem está improvisando.',
+  description: 'Veja sua palavra secreta e descubra quem está improvisando.',
   category: 'Dedução',
   duration: '8–15 min',
   color: '#5CE6BA',
@@ -178,7 +173,7 @@ export const game: GameModule<ImpostorState> = {
   settings: [{ id: 'impostors', label: 'Quantidade de impostores', type: 'number', min: 1, max: 4, defaultValue: 1 }],
   rules: [
     'Os investigadores recebem uma palavra secreta. Os impostores precisam descobrir qual é.',
-    'Cada pessoa escreve uma pista curta. O grupo discute e cada jogador vota em tantos suspeitos quanto o número de impostores.',
+    'Cada pessoa vê seu papel em segredo. Conversem em voz alta e votem em tantos suspeitos quanto o número de impostores.',
     'As pessoas com mais votos são acusadas. Empates que passam do limite de suspeitos deixam as pessoas empatadas de fora.',
     'Um impostor acusado pode tentar adivinhar a palavra. Basta que um sobreviva à votação ou acerte a palavra para a equipe vencer.',
     'Cada integrante da equipe vencedora ganha 100 pontos.',
@@ -188,7 +183,7 @@ export const game: GameModule<ImpostorState> = {
     const setting = Number(ctx.settings.impostors ?? 1)
     const count = Number.isFinite(setting) ? Math.max(1, Math.min(maximum, Math.trunc(setting))) : 1
     return startRound({
-      phase: 'clues',
+      phase: 'reveal',
       round: 1,
       players: ctx.players,
       scores: createScores(ctx.players),
@@ -200,7 +195,7 @@ export const game: GameModule<ImpostorState> = {
       words: shuffle(wordsIn(ctx.category), ctx.seed),
       word: '',
       impostors: [],
-      clues: {},
+      seen: [],
       ballots: {},
       accused: [],
       guesses: {},
@@ -214,15 +209,12 @@ export const game: GameModule<ImpostorState> = {
   act(state, { id, playerId, value }) {
     if (state.complete || !state.players.some(player => player.id === playerId)) return state
 
-    if (state.phase === 'clues') {
-      if (id === 'timeout') return { ...state, phase: 'discussion' }
-      if (id !== 'clue' || state.clues[playerId] || typeof value !== 'string') return state
-      const clue = value.trim()
-      const normalizedClue = normalize(clue).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-      const normalizedWord = normalize(state.word).replace(/[^\p{L}\p{N}]+/gu, ' ')
-      if (!normalizedClue || clue.length > 60 || ` ${normalizedClue} `.includes(` ${normalizedWord} `)) return state
-      const clues = { ...state.clues, [playerId]: clue }
-      return { ...state, clues, phase: Object.keys(clues).length === state.players.length ? 'discussion' : 'clues' }
+    if (state.phase === 'reveal' || state.phase === 'clues') {
+      if (id === 'timeout' && state.phase === 'clues') return { ...state, phase: 'discussion' }
+      const previous = state.seen ?? Object.keys(state.clues ?? {})
+      if (id !== 'seen' || previous.includes(playerId)) return state
+      const seen = [...previous, playerId]
+      return { ...state, seen, clues: undefined, phase: seen.length === state.players.length ? 'discussion' : 'reveal' }
     }
 
     if (state.phase === 'discussion') return id === 'begin-vote' || id === 'timeout' ? { ...state, phase: 'vote' } : state

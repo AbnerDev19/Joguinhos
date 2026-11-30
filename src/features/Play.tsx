@@ -255,18 +255,31 @@ export function PlayScreen() {
   }
 
   function passPhone() {
-    if (!match) return;
-    const players = match.state.players;
+    const currentMatch = useLocal.getState().match;
+    if (!currentMatch) return;
+    const players = currentMatch.state.players;
     const current = players.findIndex(candidate => candidate.id === activeId);
     const others = [...players.slice(current + 1), ...players.slice(0, current)];
-    const next = others.find(candidate => localSync.view(match, candidate.id).actions?.length) ?? others[0];
+    const next = others.find(candidate => localSync.view(currentMatch, candidate.id).actions?.length) ?? others[0];
     if (next) pickPlayer(next.id);
   }
 
   function act(action: Pick<GameAction, 'id' | 'value'>) {
     const accepted = submit(action);
-    if (accepted) feedback('tap');
-    return accepted;
+    if (!accepted) return false;
+    const updated = useLocal.getState().match;
+    if (updated?.gameId === 'impostor' && updated.state.phase === 'reveal') {
+      if (action.id === 'seen' && updated.onePhone) {
+        passPhone();
+        return true;
+      }
+      if (action.id === 'next') {
+        if (updated.onePhone) coverOnePhone();
+        else setCovered(true);
+      }
+    }
+    feedback('tap');
+    return true;
   }
 
   return <Page maxWidth={920}>
