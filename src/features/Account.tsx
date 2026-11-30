@@ -194,7 +194,8 @@ const dateFormat = new Intl.DateTimeFormat('pt-BR', {
 });
 
 function isCompetitive(record: MatchRecord) {
-  return record.gameIds.some(id => !gameRegistry[id].cooperative);
+  return record.gameIds.some(id => !gameRegistry[id].cooperative)
+    || Object.values(record.scores).some(points => points > 0);
 }
 
 interface ScoredPlayer extends GamePlayer {

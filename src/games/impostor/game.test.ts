@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalize, type GameContext } from '../core'
-import { game, maxImpostors } from './index'
+import { game, impostorPrivateCard, maxImpostors, seenImpostorPlayers } from './index'
 import { wordsIn } from './words'
 
 function context(playerCount = 3, rounds = 1): GameContext {
@@ -66,40 +66,40 @@ test('mostra a ordem girando a lista a partir da pessoa escolhida ou sorteada', 
   assert.deepEqual(reveal({}).entries, drawn.entries)
 })
 
-test('o impostor descoberto pode virar a rodada e os pontos persistem na próxima', () => {
+test('consulta o cartão no debate e só o dono revela os papéis após a votação em voz alta', () => {
   let state = game.initial(context(5, 2))
-  const impostor = state.impostors[0]
-  const investigator = state.players.find(player => player.id !== impostor)!.id
-  for (const player of state.players) state = game.act(state, { playerId: player.id, id: 'seen', now: 0 })
-  state = game.act(state, { playerId: investigator, id: 'begin-vote', now: 1 })
-  for (const player of state.players) {
-    const target = player.id === impostor ? investigator : impostor
-    state = game.act(state, { playerId: player.id, id: 'vote', value: target, now: 2 })
+  const [host, guest] = state.players
+  assert.equal(game.act(state, { playerId: host.id, id: 'reveal-roles', now: 0 }), state)
+  const before = state.players.map(player => impostorPrivateCard(state, player.id))
+  for (const [index, player] of state.players.entries()) {
+    state = game.act(state, { playerId: player.id, id: 'seen', now: 1 })
+    assert.equal(seenImpostorPlayers(state).length, index + 1)
   }
-  assert.equal(state.phase, 'guess')
-  assert.equal(game.act(state, { playerId: investigator, id: 'guess', value: state.word, now: 3 }), state)
-  state = game.act(state, { playerId: impostor, id: 'guess', value: normalize(state.word), now: 4 })
-  assert.equal(state.phase, 'result')
-  assert.deepEqual(Object.values(state.roundPoints).sort(), [0, 0, 0, 0, 100])
-  assert.equal(state.scores[impostor], 100)
-  state = game.act(state, { playerId: investigator, id: 'next', now: 5 })
-  assert.equal(state.round, 2)
-  assert.equal(state.scores[impostor], 100)
-  assert.equal(state.phase, 'reveal')
+  assert.deepEqual(state.players.map(player => impostorPrivateCard(state, player.id)), before)
+  assert.equal(game.view(state, guest.id).secret, undefined)
+  assert.deepEqual(game.view(state, guest.id).actions, [])
+  assert.equal(game.act(state, { playerId: guest.id, id: 'reveal-roles', now: 2 }), state)
+  assert.equal(game.act(state, { playerId: host.id, id: 'begin-vote', now: 2 }), state)
+  assert.equal(game.act(state, { playerId: host.id, id: 'timeout', now: 2 }), state)
+  const result = game.act(state, { playerId: host.id, id: 'reveal-roles', now: 2 })
+  assert.equal(result.phase, 'result')
+  assert.equal(result.complete, false)
+  assert.equal(impostorPrivateCard(result, guest.id), undefined)
+  assert.deepEqual(game.view(result, host.id).entries?.filter(entry => entry.value === 'Impostor').map(entry => entry.playerId), state.impostors)
+  assert.ok(game.view(result, host.id).description?.includes(state.word))
+  assert.equal(game.act(result, { playerId: guest.id, id: 'next', now: 3 }), result)
+  const next = game.act(result, { playerId: host.id, id: 'next', now: 3 })
+  assert.equal(next.round, 2)
+  assert.deepEqual(seenImpostorPlayers(next), [])
 })
 
-test('empate deixa todos os empatados fora da acusação', () => {
-  let state = game.initial(context())
-  const { players } = state
-  for (const { id } of players) state = game.act(state, { playerId: id, id: 'seen', now: 0 })
-  state = game.act(state, { playerId: players[0].id, id: 'timeout', now: 1 })
-  for (const [index, player] of players.entries()) {
-    state = game.act(state, { playerId: player.id, id: 'vote', value: players[(index + 1) % players.length].id, now: 2 })
-  }
-  assert.deepEqual(state.accused, [])
-  assert.equal(state.tied, true)
-  assert.equal(state.impostorsWon, true)
-  assert.equal(state.complete, true)
+test('retoma uma votação antiga para revelar no fluxo novo', () => {
+  const state = game.initial(context())
+  const [host] = state.players
+  const paused = { ...state, phase: 'vote' as const }
+  assert.equal(game.view(paused, host.id).title, 'Hora de discutir')
+  const result = game.act(paused, { playerId: host.id, id: 'reveal-roles', now: 1 })
+  assert.equal(result.complete, true)
 })
 
 test('permite aumentar a quantidade de impostores quando o grupo cresce', () => {
@@ -111,23 +111,11 @@ test('permite aumentar a quantidade de impostores quando o grupo cresce', () => 
   assert.ok(large.impostors.every(id => game.view(large, id).secret === 'Impostor'))
 })
 
-test('até quatro impostores jogam com dez pessoas e cada suspeito recebe só um voto por pessoa', () => {
+test('revela os quatro impostores sorteados em um grupo de dez jogadores', () => {
   let state = game.initial({ ...context(10), settings: { impostors: 4 } })
-  assert.equal(state.impostors.length, 4)
-  const voters = state.players.filter(player => !state.impostors.includes(player.id))
-  const playerId = voters[0].id
   for (const { id } of state.players) state = game.act(state, { playerId: id, id: 'seen', now: 0 })
-  state = game.act(state, { playerId, id: 'timeout', now: 1 })
-  const action = { playerId, id: 'vote', value: state.impostors[0], now: 2 }
-  state = game.act(state, action)
-  assert.equal(game.act(state, action), state)
-  for (const { id } of voters) {
-    for (const value of state.impostors) state = game.act(state, { playerId: id, id: 'vote', value, now: 3 })
-  }
-  state = game.act(state, { playerId, id: 'timeout', now: 4 })
-  assert.equal(state.phase, 'guess')
-  state = game.act(state, { playerId, id: 'timeout', now: 5 })
+  const host = state.players[0].id
+  state = game.act(state, { playerId: host, id: 'reveal-roles', now: 1 })
   assert.equal(state.complete, true)
-  assert.equal(state.impostorsWon, false)
-  assert.ok(voters.every(voter => state.scores[voter.id] === 100))
+  assert.equal(game.view(state, host).entries?.filter(entry => entry.value === 'Impostor').length, 4)
 })

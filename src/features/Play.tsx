@@ -9,6 +9,8 @@ import Animated, { FadeInDown, FadeInUp, ReduceMotion } from 'react-native-reani
 import { GameArt, gamePalette } from '../components/Art';
 import { DrawingBoard } from '../components/DrawingBoard';
 import { Avatar, Back, Button, Field, Page, Panel, Tag, Toast, Txt } from '../components/ui';
+import type { ImpostorState } from '../games/impostor';
+import { ImpostorRound } from './ImpostorRound';
 import type { Drawing, GameAction, GamePlayer, GameView, ViewAction } from '../games/core';
 import { musicAudioSources } from '../games/music-quiz/audio';
 import { gameRegistry } from '../games/registry';
@@ -267,17 +269,6 @@ export function PlayScreen() {
   function act(action: Pick<GameAction, 'id' | 'value'>) {
     const accepted = submit(action);
     if (!accepted) return false;
-    const updated = useLocal.getState().match;
-    if (updated?.gameId === 'impostor' && updated.state.phase === 'reveal') {
-      if (action.id === 'seen' && updated.onePhone) {
-        passPhone();
-        return true;
-      }
-      if (action.id === 'next') {
-        if (updated.onePhone) coverOnePhone();
-        else setCovered(true);
-      }
-    }
     feedback('tap');
     return true;
   }
@@ -300,7 +291,11 @@ export function PlayScreen() {
         <Txt variant="label" color={accent}>PREPARE-SE</Txt>
         <Txt style={{ fontFamily: fonts.heading, fontSize: 78, lineHeight: 86 }} color={accent}>{countdown}</Txt>
       </Animated.View>
-    </Panel> : <>
+    </Panel> : match.gameId === 'impostor' ? <ImpostorRound key={match.id + ':' + match.state.round}
+      state={match.state as ImpostorState} finish={() => {
+        if (match.lineup.length > 1) router.push('/results');
+        else { returnToLobby(); router.replace(match.onePhone ? '/local' : '/lobby'); }
+      }}/> : <>
       <Players players={match.state.players} activeId={activeId} switchTo={pickPlayer}/>
       {!active?.connected || !player ? <Panel>
         <Txt variant="heading">Perspectiva desconectada</Txt>

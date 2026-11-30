@@ -4,7 +4,7 @@ A sala aceita até 10 participantes. Cada jogo tem um mínimo próprio. No modo 
 
 | Jogo | Participantes | Dinâmica |
 | --- | --- | --- |
-| O Impostor | 3 a 10 | Veja a palavra ou seu papel em segredo. Passe o aparelho e siga a ordem de fala, começando pela pessoa escolhida ou sorteada. Depois, votem nos suspeitos. Um impostor descoberto pode tentar adivinhar a palavra. |
+| O Impostor | 3 a 10 | Toque no nome, veja o cartão secreto e confirme. Siga a ordem de fala, consulte o cartão se esquecer e vote pessoalmente. O dono do celular revela a palavra e os papéis. |
 | Quem é mais provável? | 3 a 10 | O grupo recebe uma pergunta e cada pessoa indica, em sigilo, outro participante. O resultado mostra a distribuição dos votos depois que a participação é encerrada. |
 | Telefone sem fio desenhado | 4 a 10 | Cada pessoa começa com uma frase. O destinatário a transforma em desenho e o próximo descreve apenas o desenho. Depois de alternar escrita e desenho, o grupo percorre cada história e compara a origem com as interpretações. |
 | Cidade Dorme | 5 a 10 | À noite, assassinos escolhem um alvo, o médico protege alguém e o detetive investiga. Durante o dia, os sobreviventes discutem e votam. A cidade vence ao eliminar os assassinos. Os assassinos vencem ao controlar a votação. |
