@@ -12,12 +12,34 @@
       html, body, #root { height: 100%; }
       body { margin: 0; overflow: hidden; background: #101312; }
       #root { display: flex; }
+      #caos-carregando { display: none; position: fixed; inset: 0; z-index: 1; place-content: center; padding: 24px; text-align: center; background: #101312; color: #eaf5ef; font: 16px system-ui, sans-serif; }
+      #caos-recarregar { min-height: 48px; border: 0; border-radius: 8px; padding: 10px 18px; background: #5ce6ba; color: #101312; font: inherit; font-weight: 700; }
     </style>
   </head>
   <body>
     <noscript>Ative o JavaScript para jogar CAOS.</noscript>
     <div id="root"></div>
+    <div id="caos-carregando">
+      <p id="caos-aviso" role="status">Carregando o CAOS…</p>
+      <button id="caos-recarregar" type="button" hidden>Tentar de novo</button>
+    </div>
     <script>
+      (function () {
+        var boot = document.getElementById("caos-carregando");
+        var status = document.getElementById("caos-aviso");
+        var retry = document.getElementById("caos-recarregar");
+        boot.style.display = "grid";
+        retry.addEventListener("click", function () { window.location.reload(); });
+        window.setTimeout(function () {
+          status.textContent = "O CAOS está demorando para abrir.";
+          retry.hidden = false;
+        }, 8000);
+        window.addEventListener("error", function (event) {
+          if (!(event.target instanceof HTMLScriptElement) || !event.target.src) return;
+          status.textContent = "Não deu para abrir o CAOS.";
+          retry.hidden = false;
+        }, true);
+      })();
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
           navigator.serviceWorker.register("/caos-sw.js", { updateViaCache: "none" }).catch(console.warn);
