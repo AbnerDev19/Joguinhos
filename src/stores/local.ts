@@ -19,7 +19,7 @@ interface LocalData {
   history: MatchRecord[];
   activeId: string;
 }
-type OnePhoneOptions = { impostors: number; debateStarter: number | null };
+type OnePhoneOptions = { impostors: number; debateStarter: number | null; previousCard?: string };
 
 interface LocalStore extends LocalData {
   saveProfile(name: string, avatar: number): void;
@@ -158,6 +158,7 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
     if (gameId === 'impostor' && options) {
       settings.impostors = options.impostors;
       if (options.debateStarter !== null) settings.debateStarter = options.debateStarter;
+      if (options.previousCard !== undefined) settings.previousCard = options.previousCard;
     }
     room = {
       ...room,

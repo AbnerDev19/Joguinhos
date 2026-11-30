@@ -7,6 +7,7 @@ import type { GameId } from '../games/core';
 import { maxImpostors } from '../games/impostor';
 import { gameRegistry, games, isGameId } from '../games/registry';
 import { useLocal } from '../stores/local';
+import { ImpostorThemeSelect } from './ImpostorThemeSelect';
 
 export function OnePhoneScreen() {
   const router = useRouter();
@@ -60,8 +61,9 @@ export function OnePhoneScreen() {
       <Select label="Jogo" value={gameId} onChange={selectGame} values={games.map(game => ({ label: game.title, value: game.id }))}/>
       <Select label="Rodadas" value={String(rounds)} onChange={value => setRounds(Number(value))}
         values={[1, 3, 5].map(count => ({ label: String(count), value: String(count) }))}/>
-      {!!game.categories?.length && <Select label="Categoria" value={category} onChange={setCategory}
-        values={[{ label: 'Sortear entre todas', value: '' }, ...game.categories.map(name => ({ label: name, value: name }))]}/>}
+      {gameId === 'impostor' ? <ImpostorThemeSelect label="Tema da rodada" value={category} onChange={setCategory}/>
+        : !!game.categories?.length && <Select label="Categoria" value={category} onChange={setCategory}
+          values={[{ label: 'Sortear entre todas', value: '' }, ...game.categories.map(name => ({ label: name, value: name }))]}/>}
     </Panel>
     <Panel>
       <Txt variant="heading">Jogadores</Txt>

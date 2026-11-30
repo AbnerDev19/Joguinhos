@@ -3,26 +3,38 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Avatar, Button, Panel, Toast, Txt } from '../components/ui';
 import { game, impostorPrivateCard, isImpostorHandoff, seenImpostorPlayers, type ImpostorState } from '../games/impostor';
+import { answerFormat, impostorCategories } from '../games/impostor/words';
 import { useLocal } from '../stores/local';
 import { colors } from '../theme';
+import { ImpostorThemeSelect } from './ImpostorThemeSelect';
 
 type Screen = { kind: 'handoff' | 'card'; playerId: string } | { kind: 'host' };
 
 export function ImpostorRound({ state, finish }: { state: ImpostorState; finish: () => void }) {
   const [screen, setScreen] = useState<Screen>();
   const [error, setError] = useState(false);
+  const savedCategory = useLocal(store => store.room?.settings.category ?? '');
+  const canRematch = useLocal(store => store.match?.onePhone === true);
+  const [nextTheme, setNextTheme] = useState(state.theme ?? (impostorCategories.includes(savedCategory) ? savedCategory : ''));
   const host = state.players[0];
   const seen = seenImpostorPlayers(state);
   const handingOff = isImpostorHandoff(state);
   const view = game.view(state, host.id);
+  const format = answerFormat(state.word);
 
-  function submit(playerId: string, id: string) {
+  function submit(playerId: string, id: string, value?: string) {
     const store = useLocal.getState();
     store.switchPlayer(playerId);
     store.showOnePhone();
-    const accepted = store.submit({ id });
+    const accepted = store.submit({ id, value });
     setError(!accepted);
     if (accepted) setScreen(undefined);
+  }
+
+  function rematch() {
+    const accepted = useLocal.getState().startOnePhone('impostor', state.players.map(player => player.name), state.totalRounds,
+      nextTheme, { impostors: state.count, debateStarter: state.debateStarter ?? null, previousCard: state.word });
+    setError(!accepted);
   }
 
   if (screen?.kind === 'host' && state.phase !== 'result') return <Panel>
@@ -60,15 +72,19 @@ export function ImpostorRound({ state, finish }: { state: ImpostorState; finish:
     {view.entries?.map(entry => <View key={entry.playerId} style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
       <Txt>{entry.label}</Txt><Txt color={entry.value === 'Impostor' ? colors.coral : colors.success}>{entry.value}</Txt>
     </View>)}
-    {state.complete
-      ? <Button label="Terminar partida" onPress={finish}/>
-      : <Button label="Próxima rodada" onPress={() => submit(host.id, 'next')}/>}
+    {(!state.complete || canRematch) && <ImpostorThemeSelect label="Tema da próxima rodada" value={nextTheme} onChange={setNextTheme}/>}
+    {state.complete ? <>
+      {canRematch && <Button label="Jogar de novo com a mesma galera" onPress={rematch}/>}
+      <Button label="Terminar partida" kind={canRematch ? 'secondary' : 'primary'} onPress={finish}/>
+    </> : <Button label="Próxima rodada" onPress={() => submit(host.id, 'next', nextTheme)}/>}
+    {error && <Toast warning message="Não foi possível começar outra rodada. Tente novamente."/>}
   </Panel>;
 
   return <>
     <Panel>
-      <Txt variant="heading">{handingOff ? 'Toque no seu nome' : 'Consultar minha palavra'}</Txt>
+      <Txt variant="heading">{handingOff ? 'Toque no seu nome' : format ? 'Consultar minha pergunta' : 'Consultar minha palavra'}</Txt>
       <Txt variant="muted">{handingOff ? 'Cada jogador deve ver o próprio cartão e tocar em Já vi.' : 'Toque no seu nome para reabrir seu cartão em segredo.'}</Txt>
+      {format && <Txt>{format} Guardem a pergunta em segredo.</Txt>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
         {state.players.map(player => {
           const confirmed = seen.includes(player.id);

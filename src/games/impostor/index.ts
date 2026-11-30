@@ -1,5 +1,5 @@
 import { createScores, shuffle, type GameModule, type GameState, type GameView } from '../core'
-import { impostorCategories, wordsIn } from './words'
+import { answerFormat, impostorCategories, wordsIn } from './words'
 
 export interface ImpostorState extends GameState {
   phase: 'reveal' | 'clues' | 'discussion' | 'vote' | 'guess' | 'result'
@@ -7,7 +7,8 @@ export interface ImpostorState extends GameState {
   seed: number
   count: number
   debateStarter?: number
-  words: string[]
+  theme?: string
+  playedCards?: string[]
   word: string
   impostors: string[]
   seen?: string[]
@@ -24,15 +25,20 @@ export function isImpostorHandoff(state: ImpostorState): boolean {
 
 export function impostorPrivateCard(state: ImpostorState, playerId: string): string | undefined {
   if (state.phase === 'result' || !state.players.some(player => player.id === playerId)) return undefined
-  return state.impostors.includes(playerId) ? 'Impostor' : `Palavra secreta: ${state.word}`
+  if (state.impostors.includes(playerId)) return 'Impostor'
+  return answerFormat(state.word) ? state.word : `Palavra secreta: ${state.word}`
 }
 
 function startRound(state: ImpostorState): ImpostorState {
   const participants = shuffle(state.players, state.seed + state.round * 104729)
+  const pool = shuffle(wordsIn(state.theme ?? ''), state.seed ^ (state.round * 1664525))
+  const playedCards = state.playedCards ?? [state.word]
+  const word = pool.find(card => !playedCards.includes(card)) ?? pool.find(card => card !== state.word) ?? pool[0]
   return {
     ...state,
     phase: 'reveal',
-    word: state.words[(state.round - 1) % state.words.length],
+    word,
+    playedCards: [...playedCards, word],
     impostors: participants.slice(0, state.count).map(player => player.id),
     seen: [],
     clues: undefined,
@@ -55,7 +61,7 @@ function gameView(state: ImpostorState, playerId: string): GameView {
   if (state.phase === 'result') {
     return {
       title: 'Papéis revelados',
-      description: `A palavra secreta era ${state.word}.`,
+      description: answerFormat(state.word) ? 'Pergunta da rodada\n' + state.word : `A palavra secreta era ${state.word}.`,
       entries: state.players.map(player => ({
         label: player.name,
         playerId: player.id,
@@ -87,7 +93,7 @@ export function maxImpostors(playerCount: number): number {
 export const game: GameModule<ImpostorState> = {
   id: 'impostor',
   title: 'O Impostor',
-  description: 'Veja sua palavra secreta e descubra quem está improvisando.',
+  description: 'Veja o cartão secreto e descubra quem está improvisando.',
   category: 'Dedução',
   duration: '8–15 min',
   color: '#5CE6BA',
@@ -96,9 +102,10 @@ export const game: GameModule<ImpostorState> = {
   categories: impostorCategories,
   settings: [{ id: 'impostors', label: 'Quantidade de impostores', type: 'number', min: 1, max: 4, defaultValue: 1 }],
   rules: [
-    'Cada jogador toca no próprio nome, vê a palavra ou o papel em segredo e confirma com Já vi.',
+    'Cada jogador toca no próprio nome, vê o cartão em segredo e confirma com Já vi.',
     'Sigam a ordem de fala e votem pessoalmente. É possível consultar o cartão secreto durante o debate.',
-    'Após a votação, devolvam o celular ao dono para revelar a palavra e os papéis.',
+    'Em rodadas de perguntas, respondam usando o formato indicado, sem ler a pergunta em voz alta.',
+    'Após a votação, devolvam o celular ao dono para revelar o cartão e os papéis. O grupo pode trocar o tema para a próxima rodada.',
   ],
   initial(ctx) {
     const setting = Number(ctx.settings.impostors ?? 1)
@@ -116,13 +123,14 @@ export const game: GameModule<ImpostorState> = {
       seed: ctx.seed,
       count,
       debateStarter,
-      words: shuffle(wordsIn(ctx.category), ctx.seed),
+      theme: impostorCategories.includes(ctx.category) ? ctx.category : '',
+      playedCards: typeof ctx.settings.previousCard === 'string' ? [ctx.settings.previousCard] : [],
       word: '',
       impostors: [],
     })
   },
   view: gameView,
-  act(state, { id, playerId }) {
+  act(state, { id, playerId, value }) {
     if (state.complete || !state.players.some(player => player.id === playerId)) return state
     const handingOff = isImpostorHandoff(state)
     if (id === 'seen' && state.phase !== 'result') {
@@ -134,7 +142,12 @@ export const game: GameModule<ImpostorState> = {
     }
     if (handingOff) return state
     if (playerId !== state.players[0].id) return state
-    if (state.phase === 'result') return id === 'next' ? startRound({ ...state, round: state.round + 1 }) : state
+    if (state.phase === 'result') {
+      if (id !== 'next') return state
+      const theme = typeof value === 'string' ? value : state.theme ?? ''
+      if (theme !== '' && !impostorCategories.includes(theme)) return state
+      return startRound({ ...state, theme, round: state.round + 1 })
+    }
     if (id !== 'reveal-roles') return state
     return { ...state, phase: 'result', complete: state.round >= state.totalRounds }
   },

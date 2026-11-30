@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalize, type GameContext } from '../core'
 import { game, impostorPrivateCard, maxImpostors, seenImpostorPlayers } from './index'
-import { wordsIn } from './words'
+import { answerFormat, wordsIn } from './words'
 
 function context(playerCount = 3, rounds = 1): GameContext {
   return {
@@ -11,18 +11,19 @@ function context(playerCount = 3, rounds = 1): GameContext {
   }
 }
 
-test('o catálogo tem 312 palavras distintas por categoria', () => {
+test('o catálogo tem cartões distintos e temas de filmes e perguntas', () => {
   const words = wordsIn('').map(normalize)
-  assert.equal(words.length, 312)
-  assert.equal(new Set(words).size, 312)
+  assert.equal(words.length, 414)
+  assert.equal(new Set(words).size, words.length)
   assert.ok(wordsIn('Animais').includes('Capivara'))
+  assert.ok(wordsIn('Filmes').includes('Shrek'))
 })
 
 test('cada jogador vê só seu segredo e confirma sem digitar uma dica', () => {
   let state = game.initial(context())
   const impostor = state.impostors[0]
   const investigator = state.players.find(player => player.id !== impostor)!.id
-  assert.match(game.view(state, investigator).secret ?? '', new RegExp(state.word, 'u'))
+  assert.ok(game.view(state, investigator).secret?.includes(state.word))
   assert.equal(game.view(state, impostor).secret, 'Impostor')
   assert.ok(!game.view(state, impostor).secret?.includes(state.word))
   assert.equal(game.view(state, 'estranho').secret, undefined)
@@ -100,6 +101,29 @@ test('retoma uma votação antiga para revelar no fluxo novo', () => {
   assert.equal(game.view(paused, host.id).title, 'Hora de discutir')
   const result = game.act(paused, { playerId: host.id, id: 'reveal-roles', now: 1 })
   assert.equal(result.complete, true)
+})
+
+test('troca filmes por uma pergunta e mantém o enunciado privado', () => {
+  let state = game.initial({ ...context(3, 3), category: 'Filmes' })
+  assert.ok(wordsIn('Filmes').includes(state.word))
+  const host = state.players[0].id
+  for (const { id } of state.players) state = game.act(state, { playerId: id, id: 'seen', now: 0 })
+  const result = game.act(state, { playerId: host, id: 'reveal-roles', now: 1 })
+  const change = { playerId: host, id: 'next', value: 'Perguntas: com que idade?', now: 2 }
+  assert.equal(game.act(result, { ...change, value: 'desconhecido' }), result)
+  state = game.act(result, change)
+  assert.equal(state.round, 2)
+  assert.match(state.word, /^Com quantos anos /)
+  assert.equal(answerFormat(state.word), 'Respondam com uma idade.')
+  const investigator = state.players.find(player => !state.impostors.includes(player.id))!
+  assert.equal(impostorPrivateCard(state, investigator.id), state.word)
+  assert.equal(impostorPrivateCard(state, state.impostors[0]), 'Impostor')
+  for (const { id } of state.players) state = game.act(state, { playerId: id, id: 'seen', now: 3 })
+  assert.ok(!JSON.stringify(game.view(state, host)).includes(state.word))
+  const revealed = game.act(state, { playerId: host, id: 'reveal-roles', now: 4 })
+  const next = game.act(revealed, { playerId: host, id: 'next', now: 5 })
+  assert.match(next.word, /^Com quantos anos /)
+  assert.notEqual(next.word, state.word)
 })
 
 test('permite aumentar a quantidade de impostores quando o grupo cresce', () => {
