@@ -15,6 +15,7 @@ interface ImpostorState extends GameState {
   seconds: number
   seed: number
   count: number
+  debateStarter?: number
   words: string[]
   word: string
   impostors: string[]
@@ -85,7 +86,7 @@ function finishVote(state: ImpostorState): ImpostorState {
 
 function gameView(state: ImpostorState, playerId: string): GameView {
   const knownPlayer = state.players.some(player => player.id === playerId)
-  const privateRole = state.impostors.includes(playerId) ? 'Você é impostor. Tente descobrir a palavra.' : `Palavra secreta: ${state.word}`
+  const privateRole = state.impostors.includes(playerId) ? 'Impostor' : `Palavra secreta: ${state.word}`
   const secret = knownPlayer ? privateRole : undefined
   switch (state.phase) {
     case 'clues':
@@ -100,13 +101,18 @@ function gameView(state: ImpostorState, playerId: string): GameView {
         actions: knownPlayer && !alreadySeen ? [{ id: 'seen', kind: 'button', label: 'Já vi' }] : [],
       }
     }
-    case 'discussion':
+    case 'discussion': {
+      const drawn = shuffle(state.players, state.seed ^ (state.round * 2654435761))[0]
+      const starter = state.debateStarter ?? state.players.findIndex(player => player.id === drawn?.id)
+      const order = [...state.players.slice(starter), ...state.players.slice(0, starter)]
       return {
         title: 'Hora de discutir',
-        description: 'Conversem em voz alta sem revelar a palavra. Depois, abram a votação.',
+        description: `${order[0].name} começa. Sigam a ordem de fala e conversem sem revelar a palavra.`,
+        entries: order.map((player, index) => ({ label: `${index + 1}º a falar`, value: player.name, playerId: player.id })),
         timeLimit: state.seconds,
         actions: knownPlayer ? [{ id: 'begin-vote', kind: 'button', label: 'Abrir votação' }] : [],
       }
+    }
     case 'vote': {
       const votedFor = state.ballots[playerId] ?? []
       const submitted = votedFor.length >= state.count
@@ -161,6 +167,10 @@ function gameView(state: ImpostorState, playerId: string): GameView {
   }
 }
 
+export function maxImpostors(playerCount: number): number {
+  return Math.max(1, Math.min(4, Math.floor((playerCount - 1) / 2)))
+}
+
 export const game: GameModule<ImpostorState> = {
   id: 'impostor',
   title: 'O Impostor',
@@ -179,9 +189,12 @@ export const game: GameModule<ImpostorState> = {
     'Cada integrante da equipe vencedora ganha 100 pontos.',
   ],
   initial(ctx) {
-    const maximum = Math.max(1, Math.min(4, Math.floor((ctx.players.length - 1) / 2)))
+    const maximum = maxImpostors(ctx.players.length)
     const setting = Number(ctx.settings.impostors ?? 1)
     const count = Number.isFinite(setting) ? Math.max(1, Math.min(maximum, Math.trunc(setting))) : 1
+    const starter = ctx.settings.debateStarter
+    const debateStarter = typeof starter === 'number' && Number.isInteger(starter) && starter >= 0 && starter < ctx.players.length
+      ? starter : undefined
     return startRound({
       phase: 'reveal',
       round: 1,
@@ -192,6 +205,7 @@ export const game: GameModule<ImpostorState> = {
       seconds: ctx.seconds,
       seed: ctx.seed,
       count,
+      debateStarter,
       words: shuffle(wordsIn(ctx.category), ctx.seed),
       word: '',
       impostors: [],

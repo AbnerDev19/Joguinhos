@@ -19,12 +19,14 @@ interface LocalData {
   history: MatchRecord[];
   activeId: string;
 }
+type OnePhoneOptions = { impostors: number; debateStarter: number | null };
+
 interface LocalStore extends LocalData {
   saveProfile(name: string, avatar: number): void;
   dismissOnboarding(): void;
   setPreference(key: keyof Preferences, value: boolean): void;
   createRoom(name: string, gameId: GameId): void;
-  startOnePhone(gameId: GameId, names: string[], rounds: number, category: string, now?: number): boolean;
+  startOnePhone(gameId: GameId, names: string[], rounds: number, category: string, options?: OnePhoneOptions, now?: number): boolean;
   coverOnePhone(id?: string, now?: number): void;
   showOnePhone(now?: number): void;
   leaveRoom(): void;
@@ -142,7 +144,7 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
     const room = roomService.create(store.profile, name, gameId);
     return { room: { ...room, settings: { ...room.settings, gameSettings: gameSettings(gameId) } }, activeId: store.profile.id, match: null };
   }),
-  startOnePhone: (gameId, names, rounds, category, now = Date.now()) => {
+  startOnePhone: (gameId, names, rounds, category, options, now = Date.now()) => {
     const game = gameRegistry[gameId];
     const cleaned = names.map(name => name.trim().slice(0, 24));
     if (cleaned.some(name => !name) || cleaned.length < game.minPlayers || cleaned.length > 10 || ![1, 3, 5].includes(rounds)) return false;
@@ -152,9 +154,14 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
     for (const [index, name] of cleaned.slice(1).entries()) {
       room = roomService.addPlayer(room, { id: `shared-${index}`, name, avatar: index + 1, ready: true, connected: true });
     }
+    const settings = gameSettings(gameId);
+    if (gameId === 'impostor' && options) {
+      settings.impostors = options.impostors;
+      if (options.debateStarter !== null) settings.debateStarter = options.debateStarter;
+    }
     room = {
       ...room,
-      settings: { ...room.settings, rounds, seconds: 90, category, gameSettings: gameSettings(gameId) },
+      settings: { ...room.settings, rounds, seconds: 90, category, gameSettings: settings },
     };
     const stage = newStage(room, room.players, [gameId], 0, gameId, now);
     const match = { ...stage, onePhone: true, handoffAt: now, startedAt: now, deadline: phaseDeadline(stage, now) };

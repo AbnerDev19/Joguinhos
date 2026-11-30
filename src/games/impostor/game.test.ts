@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalize, type GameContext } from '../core'
-import { game } from './index'
+import { game, maxImpostors } from './index'
 import { wordsIn } from './words'
 
 function context(playerCount = 3, rounds = 1): GameContext {
@@ -23,7 +23,7 @@ test('cada jogador vê só seu segredo e confirma sem digitar uma dica', () => {
   const impostor = state.impostors[0]
   const investigator = state.players.find(player => player.id !== impostor)!.id
   assert.match(game.view(state, investigator).secret ?? '', new RegExp(state.word, 'u'))
-  assert.match(game.view(state, impostor).secret ?? '', /Você é impostor/)
+  assert.equal(game.view(state, impostor).secret, 'Impostor')
   assert.ok(!game.view(state, impostor).secret?.includes(state.word))
   assert.equal(game.view(state, 'estranho').secret, undefined)
   assert.deepEqual(game.view(state, investigator).actions, [{ id: 'seen', kind: 'button', label: 'Já vi' }])
@@ -35,7 +35,7 @@ test('cada jogador vê só seu segredo e confirma sem digitar uma dica', () => {
   for (const { id } of state.players) state = game.act(state, { playerId: id, id: 'seen', now: 2 })
   assert.equal(state.phase, 'discussion')
   assert.equal(game.view(state, investigator).secret, undefined)
-  assert.equal(game.view(state, investigator).entries, undefined)
+  assert.equal(game.view(state, investigator).entries?.length, state.players.length)
 })
 
 test('uma partida antiga pode continuar sem mostrar as dicas salvas', () => {
@@ -47,6 +47,23 @@ test('uma partida antiga pode continuar sem mostrar as dicas salvas', () => {
   const finished = game.act(updated, { playerId: third.id, id: 'seen', now: 2 })
   assert.equal(finished.phase, 'discussion')
   assert.equal(typeof finished.clues, 'undefined')
+})
+
+test('mostra a ordem girando a lista a partir da pessoa escolhida ou sorteada', () => {
+  const setup = context(5)
+  function reveal(settings: GameContext['settings']) {
+    let state = game.initial({ ...setup, settings })
+    for (const { id } of state.players) state = game.act(state, { playerId: id, id: 'seen', now: 0 })
+    return game.view(state, 'p0')
+  }
+  const chosen = reveal({ debateStarter: 2 })
+  assert.match(chosen.description ?? '', /^Jogador 3 começa/)
+  assert.deepEqual(chosen.entries?.map(entry => entry.playerId), ['p2', 'p3', 'p4', 'p0', 'p1'])
+  assert.equal(chosen.secret, undefined)
+  const drawn = reveal({})
+  assert.equal(new Set(drawn.entries?.map(entry => entry.playerId)).size, 5)
+  assert.deepEqual(reveal({ debateStarter: 9 }).entries, drawn.entries)
+  assert.deepEqual(reveal({}).entries, drawn.entries)
 })
 
 test('o impostor descoberto pode virar a rodada e os pontos persistem na próxima', () => {
@@ -83,6 +100,15 @@ test('empate deixa todos os empatados fora da acusação', () => {
   assert.equal(state.tied, true)
   assert.equal(state.impostorsWon, true)
   assert.equal(state.complete, true)
+})
+
+test('permite aumentar a quantidade de impostores quando o grupo cresce', () => {
+  assert.deepEqual([3, 4, 5, 6, 7, 8, 9, 10].map(maxImpostors), [1, 1, 2, 2, 3, 3, 4, 4])
+  const small = game.initial({ ...context(4), settings: { impostors: 2 } })
+  const large = game.initial({ ...context(5), settings: { impostors: 2 } })
+  assert.equal(small.impostors.length, 1)
+  assert.equal(large.impostors.length, 2)
+  assert.ok(large.impostors.every(id => game.view(large, id).secret === 'Impostor'))
 })
 
 test('até quatro impostores jogam com dez pessoas e cada suspeito recebe só um voto por pessoa', () => {
