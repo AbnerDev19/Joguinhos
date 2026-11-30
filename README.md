@@ -41,13 +41,13 @@ npm test
 
 O projeto inclui a configuração de deploy no Vercel e workflows do GitHub Actions para Android e iOS. [Guia de publicação](RELEASE.md)
 
-## Sintonia online
+## Jogos online
 
-Abra **Jogar online**, crie uma sala e passe o código para uma pessoa. A dupla joga três rodadas em aparelhos separados. Cada navegador guarda sua própria sessão para reabrir a sala.
+Abra **Jogar online**, escolha **Sintonia** ou **Quem é mais provável?** e selecione 3, 5 ou 8 rodadas. Crie a sala e compartilhe o código com o grupo. Sintonia começa com duas pessoas e Quem é mais provável? começa com três. Cada sala aceita até dez pessoas. Cada navegador guarda sua própria sessão para reabrir a sala.
 
 O app usa a função `caos-sintonia` do projeto Supabase configurado. Para usar outro projeto, defina `EXPO_PUBLIC_SUPABASE_URL` e, se o gateway exigir, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ao gerar o app. A função usa as credenciais fornecidas pelo ambiente de execução. Execute apenas a migração deste app no projeto de destino.
 
-As respostas ficam no servidor até a revelação. A tabela é exclusiva da função. O acesso à sala depende do código e, para jogar depois de entrar, da credencial individual do aparelho. O app consulta novas jogadas a cada dois segundos. Salas expiram depois de seis horas. Os demais jogos continuam no modo local.
+As respostas ficam no servidor até a revelação. A tabela é exclusiva da função. O acesso à sala depende do código e, para jogar depois de entrar, da credencial individual do aparelho. O app consulta novas jogadas a cada dois segundos. Salas expiram depois de seis horas. Os outros nove jogos estão disponíveis no modo local.
 
 Para redeploy da função via CLI, gere o arquivo de entrada com as dependências incorporadas. Rode os comandos na raiz do repositório depois de configurar a CLI do Supabase.
 

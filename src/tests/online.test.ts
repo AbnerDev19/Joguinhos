@@ -48,3 +48,30 @@ test('dois celulares jogam Sintonia, sem acesso às respostas antes da revelaç�
   assert.equal(end.room.finished, true);
   assert.match(end.room.view?.title ?? '', /Ranking/);
 });
+
+test('a sala guarda o jogo e as rodadas, e a votação em grupo revela só a contagem', async () => {
+  const { send } = memory();
+  const a = await send({ action: 'create', name: 'Ana', gameId: 'most-likely', rounds: 5 });
+  const code = a.room.code;
+  const b = await send({ action: 'join', name: 'Bia', code });
+  assert.equal(b.room.gameId, 'most-likely');
+  assert.equal(b.room.rounds, 5);
+  await assert.rejects(send({ action: 'start', code, token: a.token }), { status: 409 });
+  const c = await send({ action: 'join', name: 'Cris', code });
+  const started = await send({ action: 'start', code, token: a.token });
+  assert.equal(started.room.players.length, 3);
+  const [ana, bia, cris] = started.room.players;
+  const vote = (token: string | undefined, value: string) => send({
+    action: 'play', code, token, move: 'vote', phase: 'vote', round: 1, value,
+  });
+  await assert.rejects(vote(a.token, ana.id), { status: 422 });
+  await vote(a.token, bia.id);
+  const hidden = await send({ action: 'view', code, token: b.token });
+  assert.equal(hidden.room.view?.entries, undefined);
+  await vote(b.token, cris.id);
+  const result = await vote(c.token, bia.id);
+  assert.equal(result.room.view?.result, true);
+  assert.equal(result.room.view?.entries?.[0]?.playerId, bia.id);
+  assert.match(result.room.view?.entries?.[0]?.value ?? '', /2 votos/);
+  assert.equal(result.room.finished, false);
+});

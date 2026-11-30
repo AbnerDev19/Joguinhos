@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Avatar, Back, Button, Field, Page, Panel, Tag, Toast, Txt } from '../components/ui';
 import { restoreRoom, sendOnline, storeRoom } from '../services/onlineClient';
-import type { OnlineRoom, RoomSession } from '../services/onlineTypes';
+import { onlineGames, type OnlineGameId, type OnlineRoom, type RoomSession } from '../services/onlineTypes';
 import { useLocal } from '../stores/local';
 
 export function OnlineScreen() {
@@ -12,6 +12,8 @@ export function OnlineScreen() {
   const [room, setRoom] = useState<OnlineRoom | null>(null);
   const [name, setName] = useState(profile.name);
   const [code, setCode] = useState('');
+  const [gameId, setGameId] = useState<OnlineGameId>('sync');
+  const [rounds, setRounds] = useState(3);
   const [answer, setAnswer] = useState('');
   const [pending, setPending] = useState(false);
   const [ready, setReady] = useState(false);
@@ -50,7 +52,7 @@ export function OnlineScreen() {
     setError('');
     try {
       const result = await sendOnline(action === 'create' || action === 'join'
-        ? { action, name, code }
+        ? { action, name, code, gameId, rounds }
         : { action, ...session, move, value, round: room?.round, phase: room?.phase });
       if (result.token) {
         const next = { code: result.room.code, token: result.token };
@@ -78,13 +80,25 @@ export function OnlineScreen() {
   }
 
   const view = room?.view;
+  const game = onlineGames[room?.gameId ?? gameId];
   return <Page maxWidth={700}>
     <Back label="Início"/>
     <Tag label="JOGAR ONLINE"/>
-    <Txt variant="display">Sintonia</Txt>
-    <Txt variant="muted">Crie uma sala e passe o código para sua dupla. Cada pessoa joga no próprio celular.</Txt>
+    <Txt variant="display">{session && room ? game.title : 'Jogos online'}</Txt>
+    <Txt variant="muted">Crie uma sala e passe o código para o grupo. Cada pessoa joga no próprio celular.</Txt>
     {!ready ? <Txt variant="muted">Restaurando sessão…</Txt> : !session ? <Panel>
       <Field label="Seu nome" value={name} onChangeText={setName} maxLength={24}/>
+      <Txt variant="small">Escolha um jogo</Txt>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {(Object.keys(onlineGames) as OnlineGameId[]).map(id =>
+          <Button key={id} label={onlineGames[id].title} kind={gameId === id ? 'primary' : 'secondary'}
+            compact onPress={() => setGameId(id)} disabled={pending}/>)}
+      </View>
+      <Txt variant="small">{game.minPlayers} a 10 jogadores · Número de rodadas</Txt>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {[3, 5, 8].map(count => <Button key={count} label={String(count)} compact
+          kind={count === rounds ? 'primary' : 'secondary'} onPress={() => setRounds(count)} disabled={pending}/>)}
+      </View>
       <Button label="Criar sala online" onPress={() => void perform('create')} disabled={pending || !name.trim()}/>
       <Field label="Código da sala" value={code} maxLength={6} autoCapitalize="characters"
         onChangeText={value => setCode(value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}/>
@@ -99,18 +113,18 @@ export function OnlineScreen() {
         {room?.players.map(player => <View key={player.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
           <Avatar index={player.avatar} size={30}/><Txt>{player.name}</Txt>
         </View>)}
-        {room && !room.started && (room.players.length < 2 ? <Txt variant="muted">Aguardando a outra pessoa entrar.</Txt>
-          : room.host ? <Button label="Começar Sintonia" disabled={pending} onPress={() => void perform('start')}/>
+        {room && !room.started && (room.players.length < game.minPlayers ? <Txt variant="muted">Aguardando jogadores ({room.players.length}/{game.minPlayers}).</Txt>
+          : room.host ? <Button label={'Começar ' + game.title} disabled={pending} onPress={() => void perform('start')}/>
             : <Txt variant="muted">Aguardando o anfitrião começar.</Txt>)}
         {!room && !error && <Txt variant="muted">Consultando a sala…</Txt>}
       </Panel>
       {room && view && <Panel>
-        <Tag label={room.finished ? 'PLACAR FINAL' : 'RODADA ' + room.round}/>
+        <Tag label={room.finished ? 'RESULTADO FINAL' : 'RODADA ' + room.round}/>
         <Txt variant="heading">{view.title}</Txt>
         {view.description && <Txt variant="muted">{view.description}</Txt>}
         {room.deadline && <Txt variant="small">{Math.max(0, Math.ceil((room.deadline - Date.now()) / 1000))} s</Txt>}
         {view.notes?.map(note => <Txt key={note} variant="muted">{note}</Txt>)}
-        {view.entries?.map(entry => <View key={entry.label} style={{ gap: 2 }}><Txt variant="small">{entry.label}</Txt><Txt>{entry.value}</Txt></View>)}
+        {view.entries?.map(entry => <View key={entry.playerId ?? entry.label} style={{ gap: 2 }}><Txt variant="small">{entry.label}</Txt><Txt>{entry.value}</Txt></View>)}
         {view.actions?.map(action => {
           if (action.kind === 'text') return <View key={action.id} style={{ gap: 9 }}>
             <Field label="Sua resposta" value={answer} placeholder={action.placeholder} onChangeText={setAnswer} maxLength={80}/>
