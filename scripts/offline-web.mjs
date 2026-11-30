@@ -16,23 +16,40 @@ for (const path of files) {
 }
 const assets = files.map(path => '/' + path.split(sep).map(encodeURIComponent).join('/'));
 
-await writeFile(join(root, worker), `const NAME = "caos-offline-${digest.digest('hex').slice(0, 16)}";
+await writeFile(join(root, worker), `const PREFIX = "caos-offline-";
+const NAME = PREFIX + "${digest.digest('hex').slice(0, 16)}";
 const ASSETS = ${JSON.stringify(assets)};
+
+async function previousCaches() {
+  return (await caches.keys()).filter(key => key.startsWith(PREFIX) && key !== NAME).reverse();
+}
+
+async function cachedExpoAsset(request) {
+  for (const key of await previousCaches()) {
+    const hit = await caches.match(request, { cacheName: key });
+    if (hit) return hit;
+  }
+  return fetch(request);
+}
+
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(NAME).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys
-    .filter(key => key.startsWith("caos-offline-") && key !== NAME)
+  // An open page can still request a lazy-loaded chunk from the last release.
+  event.waitUntil(previousCaches().then(keys => Promise.all(keys.slice(1)
     .map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", event => {
   const { request } = event;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  const { origin, pathname } = new URL(request.url);
+  if (request.method !== "GET" || origin !== self.location.origin) return;
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(() => caches.open(NAME).then(cache => cache.match("/index.html"))));
-  } else if (ASSETS.includes(new URL(request.url).pathname)) {
-    event.respondWith(caches.open(NAME).then(cache => cache.match(request)).then(hit => hit || fetch(request)));
+  } else if (ASSETS.includes(pathname)) {
+    event.respondWith(caches.match(request, { cacheName: NAME }).then(hit => hit || fetch(request)));
+  } else if (pathname.startsWith("/_expo/static/")) {
+    event.respondWith(cachedExpoAsset(request));
   }
 });
 `);

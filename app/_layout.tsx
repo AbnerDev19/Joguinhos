@@ -7,7 +7,7 @@ import { useFonts } from 'expo-font';
 import { Slot } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Component, type ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -19,11 +19,15 @@ import { colors } from '../src/theme';
 class AppErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  retry = () => {
+    if (Platform.OS === 'web') window.location.reload();
+    else this.setState({ failed: false });
+  };
   render() {
     if (!this.state.failed) return this.props.children;
     return <View style={{ flex: 1, backgroundColor: colors.bg, padding: 26, gap: 20, alignItems: 'center', justifyContent: 'center' }}>
       <LogoMark size={55}/><Text style={{ color: colors.text, fontSize: 22 }}>O CAOS teve um problema ao carregar.</Text>
-      <Button label="Tentar de novo" onPress={() => this.setState({ failed: false })}/>
+      <Button label="Tentar de novo" onPress={this.retry}/>
     </View>;
   }
 }
