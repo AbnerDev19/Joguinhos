@@ -246,6 +246,7 @@ export function PlayScreen() {
   const active = room.players.find(player => player.id === activeId);
   const player = match.state.players.find(player => player.id === activeId);
   const title = gameNames[match.gameId];
+  const backRoute = match.onePhone ? { pathname: '/local', params: { game: match.gameId } } as const : '/lobby';
   const accent = gamePalette(match.gameId)[1];
   const view = !covered && player && active?.connected && !countdown ? localSync.view(match, activeId) : null;
 
@@ -274,7 +275,7 @@ export function PlayScreen() {
   }
 
   return <Page maxWidth={920}>
-    <Back label={match.onePhone ? 'Partidas locais' : 'Lobby'} onPress={() => router.replace(match.onePhone ? '/local' : '/lobby')}/>
+    <Back label={match.onePhone ? 'Configurar jogo' : 'Lobby'} onPress={() => router.replace(backRoute)}/>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
       <View style={{ gap: 5, flexShrink: 1 }}>
         <Tag color={accent} label={match.lineup.length > 1 ? `JOGO ${match.index + 1} DE ${match.lineup.length}` : 'PARTIDA LOCAL'}/>
@@ -294,7 +295,7 @@ export function PlayScreen() {
     </Panel> : match.gameId === 'impostor' ? <ImpostorRound key={match.id + ':' + match.state.round}
       state={match.state as ImpostorState} finish={() => {
         if (match.lineup.length > 1) router.push('/results');
-        else { returnToLobby(); router.replace(match.onePhone ? '/local' : '/lobby'); }
+        else { returnToLobby(); router.replace(backRoute); }
       }}/> : <>
       <Players players={match.state.players} activeId={activeId} switchTo={pickPlayer}/>
       {!active?.connected || !player ? <Panel>

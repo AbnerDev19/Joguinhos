@@ -1,5 +1,5 @@
 import { createScores, shuffle, type GameContext, type GameModule, type GameState, type GameView } from '../core'
-import { answerFormat, impostorCategories, wordsIn } from './words'
+import { answerFormat, clueForCard, impostorCategories, wordsIn } from './words'
 
 export interface ImpostorState extends GameState {
   phase: 'reveal' | 'clues' | 'discussion' | 'vote' | 'guess' | 'result'
@@ -26,6 +26,10 @@ export function impostorPrivateCard(state: ImpostorState, playerId: string): str
   if (state.phase === 'result' || !state.players.some(player => player.id === playerId)) return undefined
   if (state.impostors.includes(playerId)) return 'Impostor'
   return answerFormat(state.word) ? state.word : `Palavra secreta: ${state.word}`
+}
+
+export function impostorPrivateClue(state: ImpostorState, playerId: string): string | undefined {
+  return state.phase !== 'result' && state.impostors.includes(playerId) ? clueForCard(state.word, state.theme) : undefined
 }
 
 function startRound(state: ImpostorState): ImpostorState {
@@ -126,6 +130,7 @@ export const game: GameModule<ImpostorState> = {
   settings: [{ id: 'impostors', label: 'Quantidade de impostores', type: 'number', min: 1, max: 4, defaultValue: 1 }],
   rules: [
     'Cada jogador toca no próprio nome, vê o cartão em segredo e confirma com Já vi.',
+    'O impostor recebe uma dica curta sobre o cartão da rodada.',
     'O jogo sorteia quem começa o debate entre todos os jogadores. É possível consultar o cartão secreto antes de votar pessoalmente.',
     'Em rodadas de perguntas, respondam usando o formato indicado, sem ler a pergunta em voz alta.',
     'Após a votação, devolvam o celular ao dono para revelar o cartão e os papéis. O grupo pode trocar o tema para a próxima rodada.',

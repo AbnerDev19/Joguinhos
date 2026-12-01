@@ -2,7 +2,7 @@ import { Check, Eye, EyeOff, Shield } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Avatar, Button, Panel, Toast, Txt } from '../components/ui';
-import { game, impostorPrivateCard, isImpostorHandoff, seenImpostorPlayers, type ImpostorState } from '../games/impostor';
+import { game, impostorPrivateCard, impostorPrivateClue, isImpostorHandoff, seenImpostorPlayers, type ImpostorState } from '../games/impostor';
 import { answerFormat, impostorCategories } from '../games/impostor/words';
 import { useLocal } from '../stores/local';
 import { colors } from '../theme';
@@ -50,6 +50,7 @@ export function ImpostorRound({ state, finish }: { state: ImpostorState; finish:
     const player = state.players.find(candidate => candidate.id === screen.playerId);
     const alreadySeen = seen.includes(screen.playerId);
     const card = impostorPrivateCard(state, screen.playerId);
+    const clue = impostorPrivateClue(state, screen.playerId);
     const closeLabel = handingOff ? 'Voltar aos nomes' : 'Voltar ao debate';
     return <Panel>
       <Txt variant="heading">{screen.kind === 'handoff' ? 'Agora é ' + player?.name : player?.name}</Txt>
@@ -59,6 +60,7 @@ export function ImpostorRound({ state, finish }: { state: ImpostorState; finish:
       </> : <>
         <View style={{ padding: 15, borderRadius: 9, backgroundColor: colors.primaryDark }}>
           <Txt variant="heading" color={colors.primary}>{card}</Txt>
+          {clue && <Txt>Dica · {clue}</Txt>}
         </View>
         {!alreadySeen && <Button label="Já vi" icon={Check} onPress={() => submit(screen.playerId, 'seen')}/>}
       </>}

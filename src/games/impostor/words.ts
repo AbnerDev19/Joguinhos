@@ -152,6 +152,43 @@ export const wordBank = {
 
 export const impostorCategories = Object.keys(wordBank)
 
+const clues: Record<keyof typeof wordBank, string> = {
+  Filmes: 'Cinema',
+  'Perguntas: onde?': 'Lugar',
+  'Perguntas: com que idade?': 'Idade',
+  'Perguntas: o que você faria?': 'Escolha',
+  'Rolês da galera': 'Encontro',
+  Comidas: 'Sabor',
+  'Frutas e hortaliças': 'Feira',
+  Animais: 'Vida',
+  Universo: 'Espaço',
+  Profissões: 'Trabalho',
+  Lugares: 'Destino',
+  'Objetos de casa': 'Cotidiano',
+  Natureza: 'Paisagem',
+  'Arte e música': 'Expressão',
+  Esportes: 'Movimento',
+  Festas: 'Celebração',
+  Viagem: 'Bagagem',
+  Transporte: 'Trajeto',
+  'Ciência e oficina': 'Ferramenta',
+  'Coisas da escola': 'Aula',
+}
+
+const animation = new Set(['Shrek', 'O Rei Leão', 'Procurando Nemo', 'Toy Story', 'Os Incríveis', 'Monstros S.A.',
+  'Ratatouille', 'Divertida Mente', 'Frozen', 'Moana', 'Up: Altas Aventuras', 'Kung Fu Panda', 'A Era do Gelo', 'Madagascar', 'Coraline', 'Wall-E'])
+
+export function clueForCard(card: string, theme = ''): string {
+  if (animation.has(card)) return 'Animação'
+  const category = (Object.keys(wordBank) as (keyof typeof wordBank)[]).find(key => {
+    const cards: readonly string[] = wordBank[key]
+    return cards.includes(card)
+  })
+  if (category) return clues[category]
+  if (Object.hasOwn(clues, theme)) return clues[theme as keyof typeof wordBank]
+  return 'Associação'
+}
+
 export function wordsIn(category: string): string[] {
   const match = Object.entries(wordBank).find(([name]) => name === category)
   return match ? [...match[1]] : Object.values(wordBank).flatMap(words => [...words])

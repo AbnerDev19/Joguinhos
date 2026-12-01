@@ -15,8 +15,10 @@ export function OnePhoneScreen() {
   const profile = useLocal(state => state.profile);
   const pending = useLocal(state => state.match);
   const start = useLocal(state => state.startOnePhone);
-  const firstGame = isGameId(params.game) ? params.game : 'impostor';
-  const [gameId, setGameId] = useState<GameId>(firstGame);
+  const selectedGame = isGameId(params.game) ? params.game : undefined;
+  const firstGame = selectedGame ?? 'impostor';
+  const [chosenGame, setGameId] = useState<GameId>(firstGame);
+  const gameId = selectedGame ?? chosenGame;
   const [rounds, setRounds] = useState(1);
   const [impostors, setImpostors] = useState(1);
   const [category, setCategory] = useState('');
@@ -51,13 +53,13 @@ export function OnePhoneScreen() {
 
   return <Page maxWidth={760}>
     <Back label="Início" onPress={() => router.replace('/')}/>
-    <Txt variant="display">Jogar em um celular</Txt>
+    <Txt variant="display">{selectedGame ? game.title : 'Jogar em um celular'}</Txt>
     <Txt variant="muted">Escolha um jogo e passe o aparelho a cada vez. A tela fica coberta até o próximo jogador estar pronto.</Txt>
     {offlineReady && <Txt variant="small">Disponível offline neste navegador.</Txt>}
     {pending && !pending.state.complete && <Button label="Continuar partida" kind="secondary" onPress={() => router.push('/play')}/>}
     <Panel>
       {gameId === 'impostor' && <ImpostorThemeSelect label="Escolher tema da rodada" value={category} onChange={setCategory}/>}
-      <Select label="Jogo" value={gameId} onChange={selectGame} values={games.map(game => ({ label: game.title, value: game.id }))}/>
+      {!selectedGame && <Select label="Jogo" value={gameId} onChange={selectGame} values={games.map(game => ({ label: game.title, value: game.id }))}/>}
       <Select label="Rodadas" value={String(rounds)} onChange={value => setRounds(Number(value))}
         values={[1, 3, 5].map(count => ({ label: String(count), value: String(count) }))}/>
       {gameId !== 'impostor' && !!game.categories?.length && <Select label="Categoria" value={category} onChange={setCategory}

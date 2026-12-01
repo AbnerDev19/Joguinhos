@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalize, type GameContext } from '../core'
-import { game, initialImpostor, impostorPrivateCard, maxImpostors, seenImpostorPlayers } from './index'
+import { game, initialImpostor, impostorPrivateCard, impostorPrivateClue, maxImpostors, seenImpostorPlayers } from './index'
 import { answerFormat, wordsIn } from './words'
 
 function context(playerCount = 3, rounds = 1): GameContext {
@@ -37,6 +37,16 @@ test('cada jogador vê só seu segredo e confirma sem digitar uma dica', () => {
   assert.equal(state.phase, 'discussion')
   assert.equal(game.view(state, investigator).secret, undefined)
   assert.equal(game.view(state, investigator).entries?.length, state.players.length)
+})
+
+test('só impostores recebem uma dica sem receber o cartão secreto', () => {
+  const state = { ...game.initial({ ...context(), category: 'Filmes' }), word: 'Shrek' }
+  const [impostor] = state.impostors
+  const investigator = state.players.find(player => player.id !== impostor)!.id
+  assert.equal(impostorPrivateClue(state, impostor), 'Animação')
+  assert.equal(impostorPrivateClue(state, investigator), undefined)
+  assert.equal(impostorPrivateClue({ ...state, phase: 'result' }, impostor), undefined)
+  assert.equal(impostorPrivateCard(state, impostor), 'Impostor')
 })
 
 test('uma partida antiga pode continuar sem mostrar as dicas salvas', () => {
