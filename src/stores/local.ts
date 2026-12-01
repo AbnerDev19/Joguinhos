@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { createScores, type GameAction, type GameId } from '../games/core';
+import { createScores, normalize, type GameAction, type GameContext, type GameId, type GamePlayer } from '../games/core';
+import { initialImpostor, type ImpostorState } from '../games/impostor';
 import { gameRegistry, games } from '../games/registry';
 import type { Match, MatchRecord, Profile, Room, RoomSettings, SynchronizationService } from '../services/contracts';
 import { authService, chooseLineup, historyService, presenceService, reconnectService, roomService, scoreService } from '../services/mock';
@@ -18,8 +19,9 @@ interface LocalData {
   match: Match | null;
   history: MatchRecord[];
   activeId: string;
+  lastImpostorDraw?: string[];
 }
-type OnePhoneOptions = { impostors: number; debateStarter: number | null; previousCard?: string };
+type OnePhoneOptions = { impostors: number; previousCard?: string };
 
 interface LocalStore extends LocalData {
   saveProfile(name: string, avatar: number): void;
@@ -79,16 +81,34 @@ export const localSync: SynchronizationService = {
   serialize: match => JSON.stringify(match),
 };
 
-function newStage(room: Room, players: Profile[], lineup: GameId[], index: number, gameId: GameId, now: number, previous?: Match): Match {
+function impostorPlayerKeys(players: readonly GamePlayer[]) {
+  const occurrences = new Map<string, number>();
+  return players.map(player => {
+    const name = normalize(player.name);
+    const count = (occurrences.get(name) ?? 0) + 1;
+    occurrences.set(name, count);
+    return JSON.stringify([name, count]);
+  });
+}
+
+function impostorDraw(match: Match | null): string[] | undefined {
+  if (!match?.onePhone || match.gameId !== 'impostor') return undefined;
+  const { players, impostors } = match.state as ImpostorState;
+  return impostorPlayerKeys(players).filter((_, index) => impostors.includes(players[index].id));
+}
+
+function newStage(room: Room, players: Profile[], lineup: GameId[], index: number, gameId: GameId, now: number, previous?: Match, lastDraw: string[] = []): Match {
   const title = gameRegistry[gameId];
   const id = previous?.id ?? `${room.code}-${now}`;
   const settings = gameId === room.gameId ? room.settings.gameSettings : gameSettings(gameId);
-  const state = title.initial({
+  const context: GameContext = {
     players, rounds: room.settings.rounds, seconds: room.settings.seconds,
     category: gameId === room.gameId ? room.settings.category : '',
     seed: (now ^ (index * 0x9e3779b9)) >>> 0, settings,
     customContent: gameId === room.gameId ? room.settings.customContent : [],
-  });
+  };
+  const previousImpostors = impostorPlayerKeys(players).flatMap((key, position) => lastDraw.includes(key) ? [players[position].id] : []);
+  const state = gameId === 'impostor' ? initialImpostor(context, previousImpostors) : title.initial(context);
   const match: Match = {
     id, gameId, state, lineup, index, totals: previous ? currentScores(previous) : createScores(players),
     deadline: null, startedAt: now + 3000, revision: (previous?.revision ?? 0) + 1, story: previous?.story,
@@ -148,7 +168,7 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
     const game = gameRegistry[gameId];
     const cleaned = names.map(name => name.trim().slice(0, 24));
     if (cleaned.some(name => !name) || cleaned.length < game.minPlayers || cleaned.length > 10 || ![1, 3, 5].includes(rounds)) return false;
-    const { profile } = get();
+    const { profile, match: previousMatch, lastImpostorDraw } = get();
     const host = { ...profile, name: cleaned[0] };
     let room = roomService.create(host, 'Um celular', gameId);
     for (const [index, name] of cleaned.slice(1).entries()) {
@@ -157,16 +177,16 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
     const settings = gameSettings(gameId);
     if (gameId === 'impostor' && options) {
       settings.impostors = options.impostors;
-      if (options.debateStarter !== null) settings.debateStarter = options.debateStarter;
       if (options.previousCard !== undefined) settings.previousCard = options.previousCard;
     }
     room = {
       ...room,
       settings: { ...room.settings, rounds, seconds: 90, category, gameSettings: settings },
     };
-    const stage = newStage(room, room.players, [gameId], 0, gameId, now);
+    const previousDraw = impostorDraw(previousMatch) ?? lastImpostorDraw;
+    const stage = newStage(room, room.players, [gameId], 0, gameId, now, undefined, previousDraw);
     const match = { ...stage, onePhone: true, handoffAt: now, startedAt: now, deadline: phaseDeadline(stage, now) };
-    set({ room, activeId: host.id, match });
+    set({ room, activeId: host.id, match, lastImpostorDraw: impostorDraw(match) ?? lastImpostorDraw });
     return true;
   },
   coverOnePhone: (id, now = Date.now()) => set(store => {
@@ -224,7 +244,7 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
     return true;
   },
   submit: (action, now = Date.now()) => {
-    const { room, match, activeId, history } = get();
+    const { room, match, activeId, history, lastImpostorDraw } = get();
     if (action.id === 'timeout' || !room || !match || match.handoffAt !== undefined || !room.players.some(player => player.id === activeId && player.connected) || now < match.startedAt) return false;
     if (match.deadline !== null && now >= match.deadline) {
       get().tick(now);
@@ -232,7 +252,8 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
     }
     const next = localSync.apply(match, { ...action, playerId: activeId, now }, match.revision);
     if (next === match) return false;
-    set(recordFinished(next, history, now));
+    const draw = next.state.round !== match.state.round ? impostorDraw(next) : undefined;
+    set({ ...recordFinished(next, history, now), lastImpostorDraw: draw ?? lastImpostorDraw });
     return true;
   },
   tick: (now = Date.now()) => {
@@ -248,7 +269,7 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
     set({ match: newStage(room, match.state.players, match.lineup, index, match.lineup[index], now, match) });
     return true;
   },
-  returnToLobby: () => set({ match: null }),
+  returnToLobby: () => set(({ match, lastImpostorDraw }) => ({ match: null, lastImpostorDraw: impostorDraw(match) ?? lastImpostorDraw })),
   saveStory: story => {
     const { match, history, activeId } = get();
     if (!match || !story || localSync.view(match, activeId).shareText !== story) return false;
@@ -260,7 +281,7 @@ export const useLocal = create<LocalStore>()(persist((set, get) => ({
 }), {
   name: 'caos-local-v1',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: ({ profile, onboarded, preferences, room, match, history, activeId }) => ({
-    profile, onboarded, preferences, room, match, history, activeId,
+  partialize: ({ profile, onboarded, preferences, room, match, history, activeId, lastImpostorDraw }) => ({
+    profile, onboarded, preferences, room, match, history, activeId, lastImpostorDraw,
   }),
 }));

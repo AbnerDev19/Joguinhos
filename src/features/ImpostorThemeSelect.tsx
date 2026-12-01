@@ -1,8 +1,8 @@
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
-import { useState } from 'react';
-import { View } from 'react-native';
-import { Button, Select, Txt } from '../components/ui';
+import { useId } from 'react';
+import { Platform, View } from 'react-native';
+import { Select, Txt } from '../components/ui';
 import { impostorCategories } from '../games/impostor/words';
+import { colors, fonts } from '../theme';
 
 const themes = [
   { label: 'Sortear entre todos', value: '' },
@@ -14,15 +14,19 @@ export function ImpostorThemeSelect({ label, value, onChange }: {
   value: string;
   onChange: (value: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const selected = themes.find(theme => theme.value === value) ?? themes[0];
+  const id = useId();
+  if (Platform.OS !== 'web') return <Select label={label} values={themes} value={value} onChange={onChange}/>;
 
   return <View style={{ gap: 8 }}>
-    <Txt variant="small">{label}</Txt>
-    <Button label={selected.label} kind="secondary" icon={expanded ? ChevronUp : ChevronDown} onPress={() => setExpanded(!expanded)}/>
-    {expanded && <Select label="Escolha um tema" value={selected.value} values={themes} onChange={theme => {
-      onChange(theme);
-      setExpanded(false);
-    }}/>}
+    <label htmlFor={id}><Txt variant="small" color={colors.text}>{label}</Txt></label>
+    <select id={id} value={value} onChange={event => onChange(event.currentTarget.value)}
+      style={{
+        boxSizing: 'border-box', width: '100%', minHeight: 48, padding: '10px 12px',
+        border: '1px solid ' + colors.border, borderRadius: 9, color: colors.text,
+        backgroundColor: colors.raised, colorScheme: 'dark',
+        fontFamily: fonts.strong + ', system-ui, sans-serif', fontSize: 16,
+      }}>
+      {themes.map(theme => <option key={theme.value} value={theme.value}>{theme.label}</option>)}
+    </select>
   </View>;
 }

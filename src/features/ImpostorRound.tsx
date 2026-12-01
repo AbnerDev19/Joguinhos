@@ -15,7 +15,8 @@ export function ImpostorRound({ state, finish }: { state: ImpostorState; finish:
   const [error, setError] = useState(false);
   const savedCategory = useLocal(store => store.room?.settings.category ?? '');
   const canRematch = useLocal(store => store.match?.onePhone === true);
-  const [nextTheme, setNextTheme] = useState(state.theme ?? (impostorCategories.includes(savedCategory) ? savedCategory : ''));
+  const currentTheme = state.theme ?? (impostorCategories.includes(savedCategory) ? savedCategory : '');
+  const [nextTheme, setNextTheme] = useState(currentTheme);
   const host = state.players[0];
   const seen = seenImpostorPlayers(state);
   const handingOff = isImpostorHandoff(state);
@@ -33,7 +34,7 @@ export function ImpostorRound({ state, finish }: { state: ImpostorState; finish:
 
   function rematch() {
     const accepted = useLocal.getState().startOnePhone('impostor', state.players.map(player => player.name), state.totalRounds,
-      nextTheme, { impostors: state.count, debateStarter: state.debateStarter ?? null, previousCard: state.word });
+      nextTheme, { impostors: state.count, previousCard: state.word });
     setError(!accepted);
   }
 
@@ -72,7 +73,7 @@ export function ImpostorRound({ state, finish }: { state: ImpostorState; finish:
     {view.entries?.map(entry => <View key={entry.playerId} style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
       <Txt>{entry.label}</Txt><Txt color={entry.value === 'Impostor' ? colors.coral : colors.success}>{entry.value}</Txt>
     </View>)}
-    {(!state.complete || canRematch) && <ImpostorThemeSelect label="Tema da próxima rodada" value={nextTheme} onChange={setNextTheme}/>}
+    {(!state.complete || canRematch) && <ImpostorThemeSelect label="Escolher tema da próxima rodada" value={nextTheme} onChange={setNextTheme}/>}
     {state.complete ? <>
       {canRematch && <Button label="Jogar de novo com a mesma galera" onPress={rematch}/>}
       <Button label="Terminar partida" kind={canRematch ? 'secondary' : 'primary'} onPress={finish}/>
@@ -83,6 +84,7 @@ export function ImpostorRound({ state, finish }: { state: ImpostorState; finish:
   return <>
     <Panel>
       <Txt variant="heading">{handingOff ? 'Toque no seu nome' : format ? 'Consultar minha pergunta' : 'Consultar minha palavra'}</Txt>
+      {currentTheme && <Txt variant="small">Tema da rodada · {currentTheme}</Txt>}
       <Txt variant="muted">{handingOff ? 'Cada jogador deve ver o próprio cartão e tocar em Já vi.' : 'Toque no seu nome para reabrir seu cartão em segredo.'}</Txt>
       {format && <Txt>{format} Guardem a pergunta em segredo.</Txt>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>

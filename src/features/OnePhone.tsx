@@ -19,7 +19,6 @@ export function OnePhoneScreen() {
   const [gameId, setGameId] = useState<GameId>(firstGame);
   const [rounds, setRounds] = useState(1);
   const [impostors, setImpostors] = useState(1);
-  const [starter, setStarter] = useState<number | null>(null);
   const [category, setCategory] = useState('');
   const [names, setNames] = useState(() => Array.from({ length: gameRegistry[firstGame].minPlayers }, (_, index) =>
     index === 0 ? profile.name : 'Jogador ' + (index + 1)));
@@ -27,7 +26,6 @@ export function OnePhoneScreen() {
   const game = gameRegistry[gameId];
   const maximum = maxImpostors(names.length);
   const impostorCount = Math.min(impostors, maximum);
-  const debateStarter = starter !== null && starter < names.length ? starter : null;
   const [offlineReady, setOfflineReady] = useState(false);
 
   useEffect(() => {
@@ -48,7 +46,7 @@ export function OnePhoneScreen() {
 
   function begin() {
     if (pending && !pending.state.complete && !confirmNew) { setConfirmNew(true); return; }
-    if (start(gameId, names, rounds, category, { impostors: impostorCount, debateStarter })) router.push('/play');
+    if (start(gameId, names, rounds, category, { impostors: impostorCount })) router.push('/play');
   }
 
   return <Page maxWidth={760}>
@@ -58,11 +56,11 @@ export function OnePhoneScreen() {
     {offlineReady && <Txt variant="small">Disponível offline neste navegador.</Txt>}
     {pending && !pending.state.complete && <Button label="Continuar partida" kind="secondary" onPress={() => router.push('/play')}/>}
     <Panel>
+      {gameId === 'impostor' && <ImpostorThemeSelect label="Escolher tema da rodada" value={category} onChange={setCategory}/>}
       <Select label="Jogo" value={gameId} onChange={selectGame} values={games.map(game => ({ label: game.title, value: game.id }))}/>
       <Select label="Rodadas" value={String(rounds)} onChange={value => setRounds(Number(value))}
         values={[1, 3, 5].map(count => ({ label: String(count), value: String(count) }))}/>
-      {gameId === 'impostor' ? <ImpostorThemeSelect label="Tema da rodada" value={category} onChange={setCategory}/>
-        : !!game.categories?.length && <Select label="Categoria" value={category} onChange={setCategory}
+      {gameId !== 'impostor' && !!game.categories?.length && <Select label="Categoria" value={category} onChange={setCategory}
           values={[{ label: 'Sortear entre todas', value: '' }, ...game.categories.map(name => ({ label: name, value: name }))]}/>}
     </Panel>
     <Panel>
@@ -72,10 +70,7 @@ export function OnePhoneScreen() {
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <Button label="Adicionar jogador" icon={Plus} compact kind="secondary" disabled={names.length >= 10}
           onPress={() => setNames(previous => [...previous, 'Jogador ' + (previous.length + 1)])}/>
-        {names.length > game.minPlayers && <Button label="Remover último" compact kind="ghost" onPress={() => {
-          if (starter === names.length - 1) setStarter(null);
-          setNames(previous => previous.slice(0, -1));
-        }}/>}
+        {names.length > game.minPlayers && <Button label="Remover último" compact kind="ghost" onPress={() => setNames(previous => previous.slice(0, -1))}/>}
       </View>
       {gameId === 'impostor' && <>
         <Select label="Quantidade de impostores" value={String(impostorCount)} onChange={value => setImpostors(Number(value))}
@@ -83,11 +78,6 @@ export function OnePhoneScreen() {
             label: index === 0 ? '1 impostor' : (index + 1) + ' impostores', value: String(index + 1),
           }))}/>
         {maximum === 1 && <Txt variant="small">Com 5 jogadores, você pode escolher 2 impostores.</Txt>}
-        <Select label="Quem começa o debate" value={debateStarter === null ? 'random' : String(debateStarter)}
-          onChange={value => setStarter(value === 'random' ? null : Number(value))}
-          values={[{ label: 'Sortear', value: 'random' }, ...names.map((name, index) => ({
-            label: name.trim() || 'Jogador ' + (index + 1), value: String(index),
-          }))]}/>
       </>}
       {confirmNew && <Txt variant="small">Começar outra partida encerra a atual.</Txt>}
       <Button label={confirmNew ? 'Começar nova partida' : 'Começar a jogar'} icon={Play} onPress={begin}

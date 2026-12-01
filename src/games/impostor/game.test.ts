@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalize, type GameContext } from '../core'
-import { game, impostorPrivateCard, maxImpostors, seenImpostorPlayers } from './index'
+import { game, initialImpostor, impostorPrivateCard, maxImpostors, seenImpostorPlayers } from './index'
 import { answerFormat, wordsIn } from './words'
 
 function context(playerCount = 3, rounds = 1): GameContext {
@@ -50,21 +50,46 @@ test('uma partida antiga pode continuar sem mostrar as dicas salvas', () => {
   assert.equal(typeof finished.clues, 'undefined')
 })
 
-test('mostra a ordem girando a lista a partir da pessoa escolhida ou sorteada', () => {
-  const setup = context(5)
-  function reveal(settings: GameContext['settings']) {
-    let state = game.initial({ ...setup, settings })
+test('sorteia o primeiro a falar entre todos, inclusive impostores, mesmo em partidas antigas', () => {
+  const setup = context(10)
+  const starters = new Set<string>()
+  let impostorStarted = false
+  for (let seed = 0; seed < 300; seed++) {
+    let state = game.initial({ ...setup, seed, settings: { debateStarter: 2, impostors: 4 } })
     for (const { id } of state.players) state = game.act(state, { playerId: id, id: 'seen', now: 0 })
-    return game.view(state, 'p0')
+    const drawn = game.view(state, 'p0')
+    const saved = { ...state, debateStarter: 2 }
+    assert.deepEqual(game.view(saved, 'p0'), drawn)
+    const orderedIds = drawn.entries!.map(entry => entry.playerId)
+    const first = orderedIds[0]!
+    starters.add(first)
+    impostorStarted ||= state.impostors.includes(first)
+    assert.equal(new Set(orderedIds).size, setup.players.length)
+    assert.match(drawn.description ?? '', /começa/)
+    assert.equal(drawn.secret, undefined)
   }
-  const chosen = reveal({ debateStarter: 2 })
-  assert.match(chosen.description ?? '', /^Jogador 3 começa/)
-  assert.deepEqual(chosen.entries?.map(entry => entry.playerId), ['p2', 'p3', 'p4', 'p0', 'p1'])
-  assert.equal(chosen.secret, undefined)
-  const drawn = reveal({})
-  assert.equal(new Set(drawn.entries?.map(entry => entry.playerId)).size, 5)
-  assert.deepEqual(reveal({ debateStarter: 9 }).entries, drawn.entries)
-  assert.deepEqual(reveal({}).entries, drawn.entries)
+  assert.equal(starters.size, setup.players.length)
+  assert.equal(impostorStarted, true)
+})
+
+test('exclui os impostores da rodada anterior, mas permite que voltem duas rodadas depois', () => {
+  let returnedOnThird = false
+  for (let seed = 0; seed < 40; seed++) {
+    const setup = { ...context(10, 3), seed, settings: { impostors: 4 } }
+    let state = game.initial(setup)
+    const first = state.impostors
+    for (let round = 1; round < 3; round++) {
+      const previous = state.impostors
+      for (const { id } of state.players) state = game.act(state, { playerId: id, id: 'seen', now: 0 })
+      const result = game.act(state, { playerId: 'p0', id: 'reveal-roles', now: 1 })
+      state = game.act(result, { playerId: 'p0', id: 'next', now: 2 })
+      assert.equal(state.impostors.length, 4)
+      assert.ok(state.impostors.every(id => !previous.includes(id)))
+    }
+    returnedOnThird ||= state.impostors.some(id => first.includes(id))
+    assert.ok(initialImpostor(setup, state.impostors).impostors.every(id => !state.impostors.includes(id)))
+  }
+  assert.equal(returnedOnThird, true)
 })
 
 test('consulta o cartão no debate e só o dono revela os papéis após a votação em voz alta', () => {

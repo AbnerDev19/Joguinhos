@@ -1,4 +1,4 @@
-import { createScores, shuffle, type GameModule, type GameState, type GameView } from '../core'
+import { createScores, shuffle, type GameContext, type GameModule, type GameState, type GameView } from '../core'
 import { answerFormat, impostorCategories, wordsIn } from './words'
 
 export interface ImpostorState extends GameState {
@@ -6,7 +6,6 @@ export interface ImpostorState extends GameState {
   totalRounds: number
   seed: number
   count: number
-  debateStarter?: number
   theme?: string
   playedCards?: string[]
   word: string
@@ -31,6 +30,10 @@ export function impostorPrivateCard(state: ImpostorState, playerId: string): str
 
 function startRound(state: ImpostorState): ImpostorState {
   const participants = shuffle(state.players, state.seed + state.round * 104729)
+  const eligible = participants.filter(player => !state.impostors.includes(player.id))
+  // If a new lineup is too small, fill only the remaining places with previous impostors.
+  const impostors = [...eligible, ...participants.filter(player => state.impostors.includes(player.id))]
+    .slice(0, state.count).map(player => player.id)
   const pool = shuffle(wordsIn(state.theme ?? ''), state.seed ^ (state.round * 1664525))
   const playedCards = state.playedCards ?? [state.word]
   const word = pool.find(card => !playedCards.includes(card)) ?? pool.find(card => card !== state.word) ?? pool[0]
@@ -39,7 +42,7 @@ function startRound(state: ImpostorState): ImpostorState {
     phase: 'reveal',
     word,
     playedCards: [...playedCards, word],
-    impostors: participants.slice(0, state.count).map(player => player.id),
+    impostors,
     seen: [],
     clues: undefined,
   }
@@ -71,8 +74,9 @@ function gameView(state: ImpostorState, playerId: string): GameView {
       actions: state.complete || !host ? [] : [{ id: 'next', kind: 'button', label: 'Próxima rodada' }],
     }
   }
-  const drawn = shuffle(state.players, state.seed ^ (state.round * 2654435761))[0]
-  const starter = state.debateStarter ?? state.players.findIndex(player => player.id === drawn?.id)
+  const roundSeed = state.seed ^ Math.imul(state.round, 0x9e3779b1)
+  const mixed = Math.imul(roundSeed ^ (roundSeed >>> 16), 0x45d9f3b)
+  const starter = ((mixed ^ (mixed >>> 16)) >>> 0) % state.players.length
   const order = [...state.players.slice(starter), ...state.players.slice(0, starter)]
   return {
     title: 'Hora de discutir',
@@ -90,6 +94,25 @@ export function maxImpostors(playerCount: number): number {
   return Math.max(1, Math.min(4, Math.floor((playerCount - 1) / 2)))
 }
 
+export function initialImpostor(ctx: GameContext, previousImpostors: readonly string[] = []): ImpostorState {
+  const setting = Number(ctx.settings.impostors ?? 1)
+  const count = Number.isFinite(setting) ? Math.max(1, Math.min(maxImpostors(ctx.players.length), Math.trunc(setting))) : 1
+  return startRound({
+    phase: 'reveal',
+    round: 1,
+    players: ctx.players,
+    scores: createScores(ctx.players),
+    complete: false,
+    totalRounds: Math.max(1, Math.trunc(ctx.rounds)),
+    seed: ctx.seed,
+    count,
+    theme: impostorCategories.includes(ctx.category) ? ctx.category : '',
+    playedCards: typeof ctx.settings.previousCard === 'string' ? [ctx.settings.previousCard] : [],
+    word: '',
+    impostors: [...previousImpostors],
+  })
+}
+
 export const game: GameModule<ImpostorState> = {
   id: 'impostor',
   title: 'O Impostor',
@@ -103,32 +126,11 @@ export const game: GameModule<ImpostorState> = {
   settings: [{ id: 'impostors', label: 'Quantidade de impostores', type: 'number', min: 1, max: 4, defaultValue: 1 }],
   rules: [
     'Cada jogador toca no próprio nome, vê o cartão em segredo e confirma com Já vi.',
-    'Sigam a ordem de fala e votem pessoalmente. É possível consultar o cartão secreto durante o debate.',
+    'O jogo sorteia quem começa o debate entre todos os jogadores. É possível consultar o cartão secreto antes de votar pessoalmente.',
     'Em rodadas de perguntas, respondam usando o formato indicado, sem ler a pergunta em voz alta.',
     'Após a votação, devolvam o celular ao dono para revelar o cartão e os papéis. O grupo pode trocar o tema para a próxima rodada.',
   ],
-  initial(ctx) {
-    const setting = Number(ctx.settings.impostors ?? 1)
-    const count = Number.isFinite(setting) ? Math.max(1, Math.min(maxImpostors(ctx.players.length), Math.trunc(setting))) : 1
-    const starter = ctx.settings.debateStarter
-    const debateStarter = typeof starter === 'number' && Number.isInteger(starter) && starter >= 0 && starter < ctx.players.length
-      ? starter : undefined
-    return startRound({
-      phase: 'reveal',
-      round: 1,
-      players: ctx.players,
-      scores: createScores(ctx.players),
-      complete: false,
-      totalRounds: Math.max(1, Math.trunc(ctx.rounds)),
-      seed: ctx.seed,
-      count,
-      debateStarter,
-      theme: impostorCategories.includes(ctx.category) ? ctx.category : '',
-      playedCards: typeof ctx.settings.previousCard === 'string' ? [ctx.settings.previousCard] : [],
-      word: '',
-      impostors: [],
-    })
-  },
+  initial: initialImpostor,
   view: gameView,
   act(state, { id, playerId, value }) {
     if (state.complete || !state.players.some(player => player.id === playerId)) return state
