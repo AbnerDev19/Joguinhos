@@ -1,4 +1,3 @@
-import { copyFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
@@ -54,5 +53,3 @@ self.addEventListener("fetch", event => {
   }
 });
 `);
-
-await copyFile(new URL('../CAOS-WiFi.apk', import.meta.url), new URL('../dist/CAOS-WiFi.apk', import.meta.url));
