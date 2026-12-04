@@ -1,13 +1,19 @@
-import { game, initialImpostor, impostorPrivateCard, impostorPrivateClue, isImpostorHandoff, maxImpostors, seenImpostorPlayers, type ImpostorState } from '../src/games/impostor';
-import { answerFormat, impostorCategories } from '../src/games/impostor/words';
+import { maxImpostors } from '../src/games/impostor';
+import { initialSharedImpostor, onlineImpostor, type OnlineImpostorState } from '../src/games/impostor/online';
+import { drawInviteQr } from './qr';
+import { impostorCategories } from '../src/games/impostor/words';
 
 type Player = { id: string; name: string; avatar: number; token: string };
-type Request = { action?: string; name?: string; token?: string; theme?: string; count?: number; rounds?: number; revision?: number; turn?: number };
+type Request = {
+  action?: string; name?: string; token?: string; theme?: string; count?: number; rounds?: number;
+  revision?: number; turn?: number; phase?: string; value?: string;
+};
 type Reply = { status: number; body: object };
 
 export function createRoom() {
   const players: Player[] = [];
-  let state: ImpostorState | undefined;
+  let state: OnlineImpostorState | undefined;
+  let deadline: number | null = null;
   let revision = 0;
   let turn = 0;
   const error = (status: number, message: string): Reply => ({ status, body: { error: message } });
@@ -17,27 +23,33 @@ export function createRoom() {
   }
 
   function snapshot(player?: Player, token?: string): Reply {
-    const host = !!player && player === players[0];
-    const match = state;
-    const view = match && player && game.view(match, player.id);
-    const phase = match ? (isImpostorHandoff(match) ? 'cards' : match.phase) : 'lobby';
-    const seen = match ? seenImpostorPlayers(match) : [];
     return { status: 200, body: {
-      token, phase, revision, turn, host, me: player?.id, name: player?.name,
-      players: players.map(({ id, name }) => ({ id, name, seen: seen.includes(id) })),
+      token, serverTime: Date.now(), phase: state?.phase ?? 'lobby', revision, turn, deadline,
+      host: player === players[0] && !!player, me: player?.id, name: player?.name,
+      players: players.map(({ id, name }) => ({ id, name })),
       themes: impostorCategories, maxImpostors: maxImpostors(players.length),
-      round: match?.round, theme: match?.theme, count: match?.count, rounds: match?.totalRounds,
-      ownCard: match && player ? impostorPrivateCard(match, player.id) : undefined,
-      clue: match && player ? impostorPrivateClue(match, player.id) : undefined,
-      format: match && answerFormat(match.word),
-      discussion: phase === 'discussion' && view ? { text: view.description, order: view.entries?.map(entry => entry.value) } : undefined,
-      result: phase === 'result' && view ? { text: view.description, roles: view.entries } : undefined,
+      round: state?.round, theme: state?.theme, finished: state?.complete,
+      view: state && player ? onlineImpostor.view(state, player.id) : undefined,
     } };
+  }
+
+  function update(next: OnlineImpostorState, now: number) {
+    if (next === state) return;
+    if (next.phase !== state?.phase || next.round !== state?.round) {
+      const limit = onlineImpostor.view(next, players[0].id).timeLimit;
+      deadline = limit ? now + limit * 1000 : null;
+    }
+    state = next;
+    revision++;
   }
 
   return function request(input: Request, localHost: boolean): Reply {
     if (!input || typeof input !== 'object') return error(400, 'Pedido inválido.');
     let player = localHost ? players[0] : players.find(member => member.token === input.token);
+    const now = Date.now();
+    const expired = state && deadline !== null && deadline <= now;
+    if (expired && state) update(onlineImpostor.act(state, { id: 'timeout', playerId: players[0].id, now }), now);
+
     if (input.action === 'view') return snapshot(player);
 
     if (input.action === 'open' || input.action === 'join') {
@@ -62,9 +74,9 @@ export function createRoom() {
       revision++;
       return snapshot();
     }
-    if (['start', 'next', 'reveal-roles'].includes(input.action ?? '') && !host)
-      return error(403, 'Só o anfitrião pode fazer isso.');
+
     if (input.action === 'start' || input.action === 'next') {
+      if (!host) return error(403, 'Só o anfitrião pode fazer isso.');
       if (input.revision !== revision) return error(409, 'A sala mudou. Confira e tente de novo.');
       const theme = input.theme ?? '';
       if (theme !== '' && !impostorCategories.includes(theme)) return error(400, 'Escolha um tema da lista.');
@@ -72,29 +84,28 @@ export function createRoom() {
         return error(409, 'Aguarde a rodada terminar.');
       if (players.length < 3) return error(409, 'A sala precisa de pelo menos três jogadores.');
       if (!state || state.complete) {
-        state = initialImpostor({
-          // The server's private tokens are never stored in the game state.
+        update(initialSharedImpostor({
           players: players.map(({ id, name, avatar }) => ({ id, name, avatar })),
           rounds: state?.totalRounds ?? ([1, 3, 5].includes(input.rounds ?? 0) ? Number(input.rounds) : 3),
           seed: crypto.getRandomValues(new Uint32Array(1))[0],
-          category: theme, seconds: 60, customContent: [],
+          category: theme, seconds: 45, customContent: [],
           settings: { impostors: state?.count ?? input.count ?? 1, previousCard: state?.word ?? '' },
-        }, state?.impostors);
+        }, state?.impostors), now);
       } else {
-        state = game.act(state, { id: 'next', playerId: player.id, value: theme, now: Date.now() });
+        update(onlineImpostor.act(state, { id: 'next', playerId: player.id, value: theme, now }), now);
       }
       turn++;
-      revision++;
       return snapshot(player);
     }
 
-    if (!state || !['seen', 'reveal-roles'].includes(input.action ?? '')) return error(400, 'Ação indisponível.');
-    if (input.turn !== turn) return error(409, 'A rodada mudou. Confira e tente de novo.');
-    const next = game.act(state, { id: input.action!, playerId: player.id, now: Date.now() });
-    if (next !== state) {
-      state = next;
-      revision++;
-    }
+    if (expired) return error(409, 'O tempo desta jogada acabou.');
+    if (!state || input.turn !== turn || input.phase !== state.phase) return error(409, 'A sala mudou. Confira e tente de novo.');
+    const id = input.action ?? '';
+    const allowed = onlineImpostor.view(state, player.id).actions?.some(action => action.id === id);
+    if (!allowed) return error(409, 'Esta jogada não está disponível.');
+    const next = onlineImpostor.act(state, { id, playerId: player.id, value: input.value, now });
+    if (next === state) return error(422, 'Confira o que digitou e tente de novo.');
+    update(next, now);
     return snapshot(player);
   };
 }
@@ -102,6 +113,7 @@ export function createRoom() {
 const room = createRoom();
 Object.assign(globalThis, {
   caosRoom: room,
+  caosInviteQr: drawInviteQr,
   caosGuestRequest(id: string, body: string) {
     const bridge = (globalThis as typeof globalThis & { CaosHost: { reply(id: string, status: number, body: string): void } }).CaosHost;
     try {

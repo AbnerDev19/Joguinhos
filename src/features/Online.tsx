@@ -1,11 +1,14 @@
 import * as Clipboard from 'expo-clipboard';
+import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Platform, ScrollView, View } from 'react-native';
 import { Avatar, Back, Button, Field, Page, Panel, Tag, Toast, Txt } from '../components/ui';
 import { restoreRoom, sendOnline, storeRoom } from '../services/onlineClient';
 import { onlineGames, type OnlineGameId, type OnlineRoom, type RoomSession } from '../services/onlineTypes';
 import { useLocal } from '../stores/local';
+
+const localApk = 'https://github.com/AbnerDev19/Joguinhos/releases/download/caos-wifi-v0.2.0/CAOS-WiFi.apk';
 
 export function OnlineScreen() {
   const { sala } = useLocalSearchParams<{ sala?: string }>();
@@ -23,6 +26,7 @@ export function OnlineScreen() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [inviteCopied, setInviteCopied] = useState(false);
+  const chatScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [clock, setClock] = useState(Date.now);
   const [clockOffset, setClockOffset] = useState(0);
   const deadline = room?.deadline ?? null;
@@ -92,7 +96,7 @@ export function OnlineScreen() {
       }
       syncClock(result.room);
       setRoom(previous => !previous || result.room.revision >= previous.revision ? result.room : previous);
-      if (move === 'answer') setAnswer('');
+      if (move === 'answer' || move === 'chat') setAnswer('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'A conexão falhou.');
     } finally {
@@ -122,6 +126,12 @@ export function OnlineScreen() {
     <Tag label="JOGAR ONLINE"/>
     <Txt variant="display">{session && room ? game.title : 'Jogos online'}</Txt>
     {!room?.started && <Txt variant="muted">Crie uma sala e envie o convite ao grupo. Cada pessoa joga no próprio celular.</Txt>}
+    {ready && !session && !invitedCode && <Panel>
+      <Txt variant="heading">Sala local por Wi-Fi</Txt>
+      <Txt variant="muted">Instale o CAOS Wi-Fi no Android anfitrião. Os demais celulares entram pelo QR Code usando a mesma rede.</Txt>
+      <Button label="Baixar app para criar sala local" kind="secondary"
+        onPress={() => void Linking.openURL(localApk).catch(() => setError('Não foi possível abrir o download.'))}/>
+    </Panel>}
     {!ready ? <Txt variant="muted">Restaurando sessão…</Txt> : !session ? <Panel>
       <Field label="Seu nome" value={name} onChangeText={setName} maxLength={24}/>
       <Txt variant="small">Escolha um jogo</Txt>
@@ -168,9 +178,21 @@ export function OnlineScreen() {
         {seconds !== null && <Txt variant={room.phase === 'countdown' ? 'display' : 'small'}>{seconds} s</Txt>}
         {view.notes?.map(note => <Txt key={note} variant="muted">{note}</Txt>)}
         {view.entries?.map(entry => <View key={entry.playerId ?? entry.label} style={{ gap: 2 }}><Txt variant="small">{entry.label}</Txt><Txt>{entry.value}</Txt></View>)}
+        {view.messages && <Panel>
+          <Txt variant="label">CHAT DA RODADA</Txt>
+          {!view.messages.length ? <Txt variant="muted">Nenhuma mensagem ainda.</Txt> : <ScrollView
+            style={{ maxHeight: 210 }} contentContainerStyle={{ gap: 8 }}
+            ref={chatScroll} onContentSizeChange={() => chatScroll.current?.scrollToEnd({ animated: false })}>
+            {view.messages.map(message => <View key={message.id} style={{ gap: 2 }}>
+              <Txt variant="small">{message.name}</Txt>
+              <Txt>{message.text}</Txt>
+            </View>)}
+          </ScrollView>}
+        </Panel>}
         {view.actions?.map(action => {
           if (action.kind === 'text') return <View key={action.id} style={{ gap: 9 }}>
-            <Field label="Sua resposta" value={answer} placeholder={action.placeholder} onChangeText={setAnswer} maxLength={80}/>
+            <Field label={action.id === 'chat' ? 'Sua mensagem' : 'Sua resposta'} value={answer}
+              placeholder={action.placeholder} onChangeText={setAnswer} maxLength={action.maxLength ?? 80}/>
             <Button label={action.label} disabled={pending || seconds === 0 || !answer.trim()} onPress={() => void perform('play', action.id, answer)}/>
           </View>;
           if (action.kind === 'choice') return <View key={action.id} style={{ gap: 8 }}>

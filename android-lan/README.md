@@ -1,8 +1,8 @@
 # CAOS Wi-Fi para Android
 
-O APK hospeda uma sala de **O Impostor** no celular Android. Para jogar, instale **CAOS Wi-Fi** no aparelho anfitrião, conecte os celulares ao mesmo Wi-Fi e abra a sala no app. Use **Compartilhar endereço** para encaminhar o endereço aos outros jogadores. Eles entram pelo navegador e só precisam informar um nome. A sala exige de 3 a 10 pessoas, contando o anfitrião.
+O APK hospeda uma sala de **O Impostor** no celular Android. Para jogar, instale **CAOS Wi-Fi** no aparelho anfitrião, conecte os celulares ao mesmo Wi-Fi e abra a sala no app. Toque em **Criar sala local** e deixe os convidados apontarem a câmera para o QR Code. O endereço da sala também pode ser compartilhado manualmente. Os convidados entram pelo navegador e só precisam informar um nome. A sala exige de 3 a 10 pessoas, contando o anfitrião.
 
-O endereço usa a rede local e o Android precisa ficar com o app aberto. Redes com isolamento entre dispositivos podem impedir que os celulares se enxerguem. A sala fica na memória do app e termina quando o processo é encerrado.
+A rodada inclui cartões privados, respostas por turno, chat de 60 segundos e votação. O endereço usa a rede local e o Android precisa ficar com o app aberto. Redes com isolamento entre dispositivos podem impedir que os celulares se enxerguem. A sala fica na memória do app e termina quando o processo é encerrado.
 
 ## Compilar
 

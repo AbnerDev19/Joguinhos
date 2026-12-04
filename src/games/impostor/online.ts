@@ -1,12 +1,13 @@
 import { shuffle, type GameModule, type GameView } from '../core'
-import { game, impostorPrivateCard, impostorPrivateClue, type ImpostorState } from './index'
+import { game, initialImpostor, impostorPrivateCard, impostorPrivateClue, type ImpostorState } from './index'
 
-type OnlineImpostorState = Omit<ImpostorState, 'phase'> & {
-  phase: 'reveal' | 'countdown' | 'answer' | 'vote' | 'result'
+export type OnlineImpostorState = Omit<ImpostorState, 'phase'> & {
+  phase: 'reveal' | 'countdown' | 'answer' | 'discussion' | 'vote' | 'result'
   order: string[]
   turn: number
   responses: Record<string, string>
   votes: Record<string, string>
+  messages?: NonNullable<GameView['messages']>
 }
 
 function turnView(state: OnlineImpostorState, playerId: string): GameView {
@@ -39,6 +40,12 @@ function responses(state: OnlineImpostorState) {
   }))
 }
 
+const chatLimit = 240
+
+export function initialSharedImpostor(ctx: Parameters<typeof initialImpostor>[0], previousImpostors?: readonly string[]) {
+  return roundState(initialImpostor(ctx, previousImpostors))
+}
+
 function roundState(state: ImpostorState): OnlineImpostorState {
   return {
     ...state,
@@ -55,7 +62,7 @@ function nextTurn(state: OnlineImpostorState, answer: string): OnlineImpostorSta
   return {
     ...state, turn,
     responses: { ...state.responses, [state.order[state.turn]]: answer },
-    phase: turn < state.order.length ? 'countdown' : 'vote',
+    phase: turn < state.order.length ? 'countdown' : 'discussion',
   }
 }
 
@@ -65,7 +72,7 @@ function finish(state: OnlineImpostorState): OnlineImpostorState {
 
 export const onlineImpostor: GameModule<OnlineImpostorState> = {
   ...game,
-  initial: ctx => roundState(game.initial(ctx)),
+  initial: initialSharedImpostor,
   view(state, playerId) {
     if (state.phase === 'reveal') {
       const card = game.view({ ...state, phase: state.phase }, playerId)
@@ -82,6 +89,16 @@ export const onlineImpostor: GameModule<OnlineImpostorState> = {
       return { ...result, notes: [outcome], entries: result.entries?.map((entry, index) => ({
         ...entry, value: `${entry.value} · ${counts[index]} voto(s) · ${state.responses[entry.playerId!] || 'Sem resposta'}`,
       })) }
+    }
+    if (state.phase === 'discussion') {
+      return {
+        title: 'Discussão',
+        description: 'Conversem sobre quem pode ser o impostor. A votação abre quando o tempo acabar.',
+        entries: responses(state),
+        messages: state.messages ?? [],
+        timeLimit: 60,
+        actions: [{ id: 'chat', kind: 'text', label: 'Enviar mensagem', placeholder: 'Escreva no chat', maxLength: chatLimit }],
+      }
     }
     if (state.phase === 'vote') {
       const voted = Boolean(state.votes[playerId])
@@ -116,6 +133,16 @@ export const onlineImpostor: GameModule<OnlineImpostorState> = {
         if (id !== 'answer' || playerId !== state.order[state.turn] || typeof value !== 'string') return state
         const answer = value.trim()
         return answer && answer.length <= 80 ? nextTurn(state, answer) : state
+      }
+      case 'discussion': {
+        if (id === 'timeout') return { ...state, phase: 'vote' }
+        if (id !== 'chat' || typeof value !== 'string') return state
+        const text = value.trim()
+        if (!text || text.length > chatLimit) return state
+        const messages = state.messages ?? []
+        const name = state.players.find(player => player.id === playerId)!.name
+        const message = { id: (messages[messages.length - 1]?.id ?? 0) + 1, name, text }
+        return { ...state, messages: [...messages.slice(-79), message] }
       }
       case 'vote': {
         if (id === 'timeout') return finish(state)

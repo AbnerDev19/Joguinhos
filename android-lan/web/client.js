@@ -12,6 +12,9 @@ let sending = false;
 let polling = false;
 let cardOpen = false;
 let name = '';
+let draft = '';
+let localDeadline = null;
+let chatSignature = '';
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -48,17 +51,24 @@ function select(parent, label, value, options, choose) {
 
 function render(force = false) {
   if (!current) return;
-  const key = JSON.stringify([current, cardOpen, address]);
-  if (!force && signature === key) return;
+  const { view: game, revision, serverTime, ...room } = current;
+  const { messages, ...gameScreen } = game || {};
+  const key = JSON.stringify([room, gameScreen, cardOpen, address]);
+  if (!force && signature === key) {
+    renderChat(messages);
+    updateClock();
+    return;
+  }
   signature = key;
   app.replaceChildren();
   const view = current;
 
-  if (native) {
+  if (native && view.me && view.phase === 'lobby') {
     const invitation = panel('Convide a galera');
     if (address) {
-      invitation.append(node('p', 'Abra este endereço nos outros celulares conectados ao mesmo Wi-Fi.'),
-        node('code', address), button('Compartilhar endereço', () => native.share(), true));
+      invitation.append(node('p', 'Na mesma rede Wi-Fi, aponte a câmera do celular para o QR Code.'),
+        globalThis.caosInviteQr(address), node('code', address),
+        button('Compartilhar endereço', () => native.share(), true));
     } else {
       invitation.append(node('p', 'Conecte este Android a um Wi-Fi e mantenha o app aberto.'),
         button('Verificar Wi-Fi', () => { address = native.address(); render(true); }, true));
@@ -75,7 +85,7 @@ function render(force = false) {
     input.required = true;
     input.addEventListener('input', () => { name = input.value; });
     field.append(input);
-    const join = node('button', native ? 'Abrir sala' : 'Entrar na sala');
+    const join = node('button', native ? 'Criar sala local' : 'Entrar na sala');
     join.type = 'submit';
     form.append(field, join);
     form.addEventListener('submit', event => {
@@ -109,54 +119,107 @@ function render(force = false) {
   }
 
   const round = panel('Rodada ' + view.round);
-  if (view.theme) round.append(node('p', 'Tema · ' + view.theme, 'muted'));
-  if (view.format && view.phase !== 'result') round.append(node('p', view.format + ' Guardem a pergunta em segredo.'));
+  round.append(node('h3', game.title));
+  if (game.description) round.append(node('p', game.description));
+  if (view.deadline !== null) {
+    const clock = node('p', '', view.phase === 'countdown' ? 'countdown' : 'muted');
+    clock.id = 'clock';
+    round.append(clock);
+    updateClock();
+  }
+  if (game.secret) {
+    if (cardOpen || view.phase !== 'reveal') {
+      round.append(node('p', game.secret, 'card'));
+      (game.notes || []).forEach(note => round.append(node('p', note, 'muted')));
+    } else {
+      round.append(button('Ver meu cartão', () => { cardOpen = true; render(); }));
+    }
+  } else {
+    (game.notes || []).forEach(note => round.append(node('p', note, 'muted')));
+  }
+  if (game.entries?.length) {
+    const entries = node('ul', '', 'entries');
+    game.entries.forEach(entry => {
+      const item = node('li');
+      item.append(node('strong', entry.label), node('div', entry.value));
+      entries.append(item);
+    });
+    round.append(entries);
+  }
+  if (messages) {
+    const chat = node('div', '', 'chat');
+    chat.id = 'chat';
+    chat.setAttribute('role', 'log');
+    chat.setAttribute('aria-label', 'Chat da rodada');
+    round.append(chat);
+    chatSignature = '';
+    renderChat(messages);
+  }
+
+  for (const action of game.actions || []) {
+    if (action.id === 'next' || (action.id === 'seen' && !cardOpen)) continue;
+    if (action.kind === 'text') {
+      const form = node('form');
+      const label = node('label', action.id === 'chat' ? 'Sua mensagem' : 'Sua resposta');
+      const input = node('input');
+      input.placeholder = action.placeholder;
+      input.maxLength = action.maxLength ?? 80;
+      input.value = draft;
+      input.required = true;
+      input.addEventListener('input', () => { draft = input.value; });
+      label.append(input);
+      const submit = node('button', action.label);
+      submit.type = 'submit';
+      form.append(label, submit);
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (draft.trim()) void send(action.id, { value: draft });
+      });
+      round.append(form);
+    } else if (action.kind === 'choice') {
+      const choices = node('div', '', 'choices');
+      action.options.forEach(option => choices.append(button(option.label, () => send(action.id, { value: option.value }), true)));
+      round.append(choices);
+    } else {
+      round.append(button(action.label, () => send(action.id)));
+    }
+  }
 
   if (view.phase === 'result') {
-    round.append(node('h3', 'Papéis revelados'), node('p', view.result.text, 'card'));
-    const roles = node('ul');
-    view.result.roles.forEach(role => roles.append(node('li', role.label + ' · ' + role.value)));
-    round.append(roles);
     if (view.host) {
       select(round, 'Tema da próxima rodada', gameSetup.theme,
         [['', 'Tema surpresa'], ...view.themes.map(theme => [theme, theme])], theme => { gameSetup.theme = theme; });
-      round.append(button('Próxima rodada', () => send('next', { theme: gameSetup.theme })));
-    } else {
+      round.append(button(view.finished ? 'Jogar novamente' : 'Próxima rodada', () => send('next', { theme: gameSetup.theme })));
+    } else if (!view.finished) {
       round.append(node('p', 'Aguardando a próxima rodada.', 'muted'));
     }
-    return;
-  }
-
-  const myCard = panel('Seu cartão');
-  if (cardOpen) {
-    myCard.append(node('p', view.ownCard, 'card'));
-    if (view.clue) myCard.append(node('p', 'Dica · ' + view.clue, 'secret'));
-    if (!view.players.find(player => player.id === view.me)?.seen) {
-      myCard.append(button('Já vi', () => { cardOpen = false; void send('seen'); }));
-    }
-    myCard.append(button('Ocultar cartão', () => { cardOpen = false; render(); }, true));
-  } else {
-    myCard.append(button('Ver meu cartão', () => { cardOpen = true; render(); }));
-  }
-  if (view.phase === 'cards') {
-    const list = node('ul');
-    view.players.forEach(player => list.append(node('li', player.name + ' · ' + (player.seen ? 'Já viu' : 'Ainda não viu'),
-      player.seen ? 'seen' : 'pending')));
-    round.append(list);
-  } else {
-    const debate = panel('Ordem do debate');
-    debate.append(node('p', view.discussion.text));
-    const order = node('ol');
-    view.discussion.order.forEach(player => order.append(node('li', player)));
-    debate.append(order);
-    if (view.host) debate.append(button('Revelar papéis', () => {
-      if (window.confirm('A votação em voz alta terminou?')) void send('reveal-roles');
-    }, true));
   }
 }
 
+function updateClock() {
+  const clock = document.querySelector('#clock');
+  if (clock && localDeadline !== null) clock.textContent = Math.max(0, Math.ceil((localDeadline - Date.now()) / 1000)) + ' s';
+}
+
+function renderChat(messages) {
+  const chat = document.querySelector('#chat');
+  if (!chat || !messages) return;
+  const key = JSON.stringify(messages);
+  if (key === chatSignature) return;
+  chatSignature = key;
+  const atEnd = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 30;
+  chat.replaceChildren();
+  if (!messages.length) chat.append(node('p', 'Nenhuma mensagem ainda.', 'muted'));
+  messages.forEach(message => {
+    const item = node('div');
+    item.append(node('strong', message.name), node('p', message.text));
+    chat.append(item);
+  });
+  if (atEnd) chat.scrollTop = chat.scrollHeight;
+}
+
 async function request(action, payload = {}) {
-  const body = { action, token, revision: current?.revision, turn: current?.turn, ...payload };
+  const body = { action, token, revision: current?.revision, turn: current?.turn, phase: current?.phase, ...payload };
   if (native) {
     const reply = room(body, true);
     if (reply.status !== 200) throw new Error(reply.body.error);
@@ -172,7 +235,11 @@ async function request(action, payload = {}) {
 
 function apply(snapshot) {
   if (current && snapshot.revision < current.revision) return;
-  if (snapshot.turn !== current?.turn) cardOpen = false;
+  if (snapshot.turn !== current?.turn || snapshot.phase !== current?.phase) {
+    cardOpen = false;
+    draft = '';
+  }
+  localDeadline = snapshot.deadline === null ? null : Date.now() + snapshot.deadline - snapshot.serverTime;
   if (snapshot.phase === 'result' && current?.phase !== 'result') gameSetup.theme = snapshot.theme || '';
   current = snapshot;
   if (snapshot.token) {
@@ -191,6 +258,14 @@ async function send(action, payload) {
       token = '';
       try { sessionStorage.removeItem('caos-lan-player'); } catch {}
     }
+    if (action === 'chat') {
+      const input = app.querySelector('form input');
+      if (draft === payload.value) {
+        draft = '';
+        if (input) input.value = '';
+      }
+    }
+    if (action === 'seen') cardOpen = false;
     apply(snapshot);
   } catch (error) {
     notice.textContent = error.message || 'Não deu para conectar.';
@@ -219,3 +294,5 @@ if (native) {
   void update();
   setInterval(update, 1200);
 }
+
+setInterval(updateClock, 200);

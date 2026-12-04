@@ -55,6 +55,7 @@ export interface ViewAction {
   label: string;
   kind: 'button' | 'text' | 'choice' | 'fields' | 'drawing';
   placeholder?: string;
+  maxLength?: number;
   options?: { label: string; value: string }[];
   fields?: { id: string; label: string; placeholder?: string }[];
   secondary?: { id: string; label: string };
@@ -65,6 +66,7 @@ export interface GameView {
   description?: string;
   secret?: string;
   notes?: string[];
+  messages?: { id: number; name: string; text: string }[];
   entries?: { label: string; value: string; playerId?: string; drawing?: Drawing }[];
   actions?: ViewAction[];
   drawing?: Drawing;

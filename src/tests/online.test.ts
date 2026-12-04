@@ -119,8 +119,25 @@ test('Impostor online mantém o cartão privado e libera uma resposta por turno 
     }
   }
 
+  const discussion = await view(tokens[0]);
+  assert.equal(discussion.room.phase, 'discussion');
+  assert.equal(discussion.room.deadline, Date.now() + 60000);
+  assert.ok(discussion.room.view?.entries?.length);
+  assert.deepEqual(discussion.room.view?.messages, []);
+  await assert.rejects(play(tokens[0], 'discussion', 'chat', '  '), { status: 422 });
+  await assert.rejects(play(tokens[0], 'discussion', 'chat', 'x'.repeat(241)), { status: 422 });
+  await assert.rejects(play(tokens[0], 'discussion', 'vote', 'suspeito'), { status: 409 });
+  await Promise.all(tokens.map((token, index) => play(token, 'discussion', 'chat', ' Suspeito ' + index)));
+  const chat = await view(tokens[1]);
+  assert.equal(chat.room.deadline, discussion.room.deadline);
+  assert.equal(chat.room.view?.secret, undefined);
+  assert.deepEqual(chat.room.view?.messages?.map(item => [item.name, item.text]).sort(),
+    [['Ana', 'Suspeito 0'], ['Bia', 'Suspeito 1'], ['Cris', 'Suspeito 2']]);
+  context.mock.timers.tick(60000);
+  await assert.rejects(play(tokens[0], 'discussion', 'chat', 'Mensagem atrasada'), { status: 409 });
   const ballot = await view(tokens[0]);
   assert.equal(ballot.room.phase, 'vote');
+  assert.equal(ballot.room.view?.messages, undefined);
   assert.deepEqual(ballot.room.view?.entries?.map(entry => entry.value), ['Uma frase da vez 1', 'Sem resposta', 'Uma frase da vez 3']);
   const ballots = await Promise.all(tokens.map(view));
   await Promise.all(ballots.map(({ room }, index) => play(tokens[index], 'vote', 'vote', room.view?.actions?.[0].options?.[0].value)));

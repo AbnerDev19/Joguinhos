@@ -17,6 +17,7 @@ trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work"/{classes,dex,assets/lan,res/drawable}
 cp android-lan/web/* "$work/assets/lan/"
 cp android-lan/NanoHTTPD-LICENSE.txt "$work/assets/"
+cp android-lan/QRCode-LICENSE.txt "$work/assets/"
 cp native-assets/icon.png "$work/res/drawable/caos_icon.png"
 ./node_modules/.bin/esbuild android-lan/room.ts --bundle --format=iife --platform=browser \
   --target=chrome87,safari15 --minify "--outfile=$work/assets/lan/server.js"
