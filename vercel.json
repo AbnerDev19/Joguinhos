@@ -12,8 +12,22 @@
   ],
   "headers": [
     {
+      "source": "/CAOS-WiFi.apk",
+      "headers": [
+        { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
+        { "key": "Content-Disposition", "value": "attachment; filename=CAOS-WiFi.apk" }
+      ]
+    },
+    {
       "source": "/caos-sw.js",
       "headers": [
+    {
+      "source": "/CAOS-WiFi.apk",
+      "headers": [
+        { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
+        { "key": "Content-Disposition", "value": "attachment; filename=CAOS-WiFi.apk" }
+      ]
+    },
         {
           "key": "Cache-Control",
           "value": "no-cache"

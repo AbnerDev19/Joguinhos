@@ -8,7 +8,7 @@ import { restoreRoom, sendOnline, storeRoom } from '../services/onlineClient';
 import { onlineGames, type OnlineGameId, type OnlineRoom, type RoomSession } from '../services/onlineTypes';
 import { useLocal } from '../stores/local';
 
-const localApk = 'https://github.com/AbnerDev19/Joguinhos/releases/download/caos-wifi-v0.2.0/CAOS-WiFi.apk';
+const localApk = 'https://joguinhos-one.vercel.app/CAOS-WiFi.apk';
 
 export function OnlineScreen() {
   const { sala } = useLocalSearchParams<{ sala?: string }>();

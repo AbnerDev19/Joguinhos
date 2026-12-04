@@ -4,6 +4,8 @@ O APK hospeda uma sala de **O Impostor** no celular Android. Para jogar, instale
 
 A rodada inclui cartões privados, respostas por turno, chat de 60 segundos e votação. O endereço usa a rede local e o Android precisa ficar com o app aberto. Redes com isolamento entre dispositivos podem impedir que os celulares se enxerguem. A sala fica na memória do app e termina quando o processo é encerrado.
 
+**Atualização da 0.1.0:** desinstale o APK anterior antes de instalar o 0.2.0. Os dois APKs de teste têm assinaturas diferentes.
+
 ## Compilar
 
 Requer as dependências do projeto (`npm ci`), Java 21, `zip`, Android SDK Platform 35 e Build Tools 35.0.0. Use também os JARs [ECJ 3.40.0](https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.40.0/) e [NanoHTTPD 2.3.1](https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/).

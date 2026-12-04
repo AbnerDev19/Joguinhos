@@ -43,7 +43,7 @@ O projeto inclui a configuração de deploy no Vercel e workflows do GitHub Acti
 
 ## Sala local por Wi-Fi
 
-Instale o [CAOS Wi-Fi para Android](https://github.com/AbnerDev19/Joguinhos/releases/download/caos-wifi-v0.2.0/CAOS-WiFi.apk) no celular anfitrião. Abra o aplicativo e toque em **Criar sala local**. Os demais jogadores entram com a câmera do celular pelo QR Code exibido na sala. Todos devem estar na mesma rede Wi-Fi. O navegador dos convidados se conecta diretamente ao Android anfitrião, que precisa manter o app aberto durante a partida.
+Instale o [CAOS Wi-Fi para Android](https://joguinhos-one.vercel.app/CAOS-WiFi.apk) no celular anfitrião. Abra o aplicativo e toque em **Criar sala local**. Os demais jogadores entram com a câmera do celular pelo QR Code exibido na sala. Todos devem estar na mesma rede Wi-Fi. O navegador dos convidados se conecta diretamente ao Android anfitrião, que precisa manter o app aberto durante a partida.
 
 ## Jogos online
 
