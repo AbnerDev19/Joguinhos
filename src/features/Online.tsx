@@ -1,24 +1,46 @@
 import * as Clipboard from 'expo-clipboard';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Avatar, Back, Button, Field, Page, Panel, Tag, Toast, Txt } from '../components/ui';
 import { restoreRoom, sendOnline, storeRoom } from '../services/onlineClient';
 import { onlineGames, type OnlineGameId, type OnlineRoom, type RoomSession } from '../services/onlineTypes';
 import { useLocal } from '../stores/local';
 
 export function OnlineScreen() {
+  const { sala } = useLocalSearchParams<{ sala?: string }>();
+  const invitedCode = typeof sala === 'string' && /^[A-Z0-9]{6}$/.test(sala) ? sala : '';
   const profile = useLocal(state => state.profile);
   const [session, setSession] = useState<RoomSession | null>(null);
   const [room, setRoom] = useState<OnlineRoom | null>(null);
   const [name, setName] = useState(profile.name);
-  const [code, setCode] = useState('');
-  const [gameId, setGameId] = useState<OnlineGameId>('sync');
+  const [code, setCode] = useState(invitedCode);
+  const [gameId, setGameId] = useState<OnlineGameId>('impostor');
   const [rounds, setRounds] = useState(3);
   const [answer, setAnswer] = useState('');
   const [pending, setPending] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [clock, setClock] = useState(Date.now);
+  const [clockOffset, setClockOffset] = useState(0);
+  const deadline = room?.deadline ?? null;
+
+  useEffect(() => { if (invitedCode) setCode(invitedCode); }, [invitedCode]);
+  useEffect(() => {
+    if (deadline === null) return;
+    setClock(Date.now());
+    const timer = setInterval(() => setClock(Date.now()), 200);
+    return () => clearInterval(timer);
+  }, [deadline]);
+  useEffect(() => { setAnswer(''); }, [room?.round, room?.phase]);
+
+  function syncClock(snapshot: OnlineRoom) {
+    const now = Date.now();
+    setClock(now);
+    setClockOffset(snapshot.serverTime === undefined ? 0 : snapshot.serverTime - now);
+  }
 
   useEffect(() => {
     let active = true;
@@ -36,11 +58,20 @@ export function OnlineScreen() {
       if (!session) return;
       try {
         const snapshot = (await sendOnline({ action: 'view', ...session })).room;
-        if (active) setRoom(previous => !previous || snapshot.revision >= previous.revision ? snapshot : previous);
+        if (active) {
+          syncClock(snapshot);
+          setRoom(previous => !previous || snapshot.revision >= previous.revision ? snapshot : previous);
+        }
+        if (active) {
+          const remaining = snapshot.deadline === null ? 1000 : snapshot.deadline - (snapshot.serverTime ?? Date.now());
+          timer = setTimeout(refresh, Math.max(100, Math.min(1000, remaining)));
+        }
       } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : 'A conexão falhou.');
+        if (active) {
+          setError(err instanceof Error ? err.message : 'A conexão falhou.');
+          timer = setTimeout(refresh, 2000);
+        }
       }
-      if (active) timer = setTimeout(refresh, 2000);
     }
     void refresh();
     return () => { active = false; clearTimeout(timer); };
@@ -59,6 +90,7 @@ export function OnlineScreen() {
         setSession(next);
         await storeRoom(next);
       }
+      syncClock(result.room);
       setRoom(previous => !previous || result.room.revision >= previous.revision ? result.room : previous);
       if (move === 'answer') setAnswer('');
     } catch (err) {
@@ -73,19 +105,23 @@ export function OnlineScreen() {
     catch { setError('Não foi possível remover a sessão salva deste aparelho.'); return; }
     setSession(null);
     setRoom(null);
-    setCode('');
+    setCode(invitedCode);
     setAnswer('');
     setError('');
     setCopied(false);
+    setInviteCopied(false);
   }
 
   const view = room?.view;
+  const seconds = deadline === null ? null : Math.max(0, Math.ceil((deadline - clock - clockOffset) / 1000));
+  const invite = Platform.OS === 'web' && session && typeof window !== 'undefined'
+    ? new URL('/online?sala=' + session.code, window.location.origin).href : null;
   const game = onlineGames[room?.gameId ?? gameId];
   return <Page maxWidth={700}>
     <Back label="Início"/>
     <Tag label="JOGAR ONLINE"/>
     <Txt variant="display">{session && room ? game.title : 'Jogos online'}</Txt>
-    <Txt variant="muted">Crie uma sala e passe o código para o grupo. Cada pessoa joga no próprio celular.</Txt>
+    {!room?.started && <Txt variant="muted">Crie uma sala e envie o convite ao grupo. Cada pessoa joga no próprio celular.</Txt>}
     {!ready ? <Txt variant="muted">Restaurando sessão…</Txt> : !session ? <Panel>
       <Field label="Seu nome" value={name} onChangeText={setName} maxLength={24}/>
       <Txt variant="small">Escolha um jogo</Txt>
@@ -104,36 +140,43 @@ export function OnlineScreen() {
         onChangeText={value => setCode(value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}/>
       <Button label="Entrar na sala online" kind="secondary" onPress={() => void perform('join')} disabled={pending || code.length !== 6 || !name.trim()}/>
     </Panel> : <>
-      <Panel>
+      {!room?.started && <Panel>
         <Txt variant="label">CÓDIGO DA SALA</Txt>
         <Txt variant="heading" color="#3DE7CC">{session.code}</Txt>
         <Button label={copied ? 'Código copiado' : 'Copiar código'} kind="secondary" compact onPress={() => {
           void Clipboard.setStringAsync(session.code).then(setCopied).catch(() => setError('Você pode copiar o código exibido na sala.'));
         }} style={{ alignSelf: 'flex-start' }}/>
+        {invite && <Button label={inviteCopied ? 'Convite copiado' : 'Copiar convite'} kind="secondary" compact
+          onPress={() => void Clipboard.setStringAsync(invite).then(setInviteCopied).catch(() => setError('Compartilhe o código exibido na sala.'))}
+          style={{ alignSelf: 'flex-start' }}/>}
         {room?.players.map(player => <View key={player.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
           <Avatar index={player.avatar} size={30}/><Txt>{player.name}</Txt>
         </View>)}
-        {room && !room.started && (room.players.length < game.minPlayers ? <Txt variant="muted">Aguardando jogadores ({room.players.length}/{game.minPlayers}).</Txt>
+        {room && (room.players.length < game.minPlayers ? <Txt variant="muted">Aguardando jogadores ({room.players.length}/{game.minPlayers}).</Txt>
           : room.host ? <Button label={'Começar ' + game.title} disabled={pending} onPress={() => void perform('start')}/>
             : <Txt variant="muted">Aguardando o anfitrião começar.</Txt>)}
         {!room && !error && <Txt variant="muted">Consultando a sala…</Txt>}
-      </Panel>
+      </Panel>}
       {room && view && <Panel>
         <Tag label={room.finished ? 'RESULTADO FINAL' : 'RODADA ' + room.round}/>
         <Txt variant="heading">{view.title}</Txt>
         {view.description && <Txt variant="muted">{view.description}</Txt>}
-        {room.deadline && <Txt variant="small">{Math.max(0, Math.ceil((room.deadline - Date.now()) / 1000))} s</Txt>}
+        {view.secret && <Panel>
+          <Txt variant="label" color="#3DE7CC">SÓ VOCÊ VÊ</Txt>
+          <Txt variant="heading">{view.secret}</Txt>
+        </Panel>}
+        {seconds !== null && <Txt variant={room.phase === 'countdown' ? 'display' : 'small'}>{seconds} s</Txt>}
         {view.notes?.map(note => <Txt key={note} variant="muted">{note}</Txt>)}
         {view.entries?.map(entry => <View key={entry.playerId ?? entry.label} style={{ gap: 2 }}><Txt variant="small">{entry.label}</Txt><Txt>{entry.value}</Txt></View>)}
         {view.actions?.map(action => {
           if (action.kind === 'text') return <View key={action.id} style={{ gap: 9 }}>
             <Field label="Sua resposta" value={answer} placeholder={action.placeholder} onChangeText={setAnswer} maxLength={80}/>
-            <Button label={action.label} disabled={pending || !answer.trim()} onPress={() => void perform('play', action.id, answer)}/>
+            <Button label={action.label} disabled={pending || seconds === 0 || !answer.trim()} onPress={() => void perform('play', action.id, answer)}/>
           </View>;
           if (action.kind === 'choice') return <View key={action.id} style={{ gap: 8 }}>
             {action.options?.map(option => <Button key={option.value} label={option.label} disabled={pending} kind="secondary" onPress={() => void perform('play', action.id, option.value)}/>)}
           </View>;
-          return room.host ? <Button key={action.id} label={action.label} disabled={pending} onPress={() => void perform('play', action.id)}/>
+          return action.id !== 'next' || room.host ? <Button key={action.id} label={action.label} disabled={pending} onPress={() => void perform('play', action.id)}/>
             : <Txt key={action.id} variant="muted">Aguardando o anfitrião avançar.</Txt>;
         })}
       </Panel>}

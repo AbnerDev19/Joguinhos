@@ -1,13 +1,14 @@
 import type { GameModule, GameState } from '../games/core';
+import { onlineImpostor } from '../games/impostor/online';
 import { game as sync } from '../games/sync';
 import { game as mostLikely } from '../games/most-likely';
 import { onlineGames, type OnlineGameId, type OnlineResponse, type OnlineRoom } from './onlineTypes';
 
-const allGames: Record<OnlineGameId, GameModule<GameState>> = { sync, 'most-likely': mostLikely };
+const allGames: Record<OnlineGameId, GameModule<GameState>> = { impostor: onlineImpostor, sync, 'most-likely': mostLikely };
 
 function selectedGame(value: unknown): OnlineGameId {
   if (value === undefined || value === 'sync') return 'sync';
-  if (value === 'most-likely') return value;
+  if (value === 'most-likely' || value === 'impostor') return value;
   throw new RoomError('Escolha um jogo online disponível.', 400);
 }
 
@@ -59,7 +60,7 @@ function projection(room: StoredRoom, viewer: Member): OnlineRoom {
   return {
     code: room.code, gameId, rounds, players: players.map(({ id, name, avatar }) => ({ id, name, avatar })),
     host: viewer.id === players[0].id, started: Boolean(match), finished: match?.complete ?? false,
-    round: match?.round ?? 0, phase: match?.phase ?? null, deadline, revision: room.revision,
+    round: match?.round ?? 0, phase: match?.phase ?? null, deadline, serverTime: Date.now(), revision: room.revision,
     view: match ? allGames[gameId].view(match, viewer.id) : null,
   };
 }
@@ -113,7 +114,8 @@ export async function onlineCommand(store: OnlineStore, input: Record<string, un
     const host = viewer.id === state.players[0].id;
     const match = state.match;
     let nextState = state;
-    if (match && state.deadline !== null && state.deadline <= now) {
+    const expired = match && state.deadline !== null && state.deadline <= now;
+    if (expired) {
       const timed = game.act(match, { id: 'timeout', playerId: state.players[0].id, now });
       nextState = move(room, timed, now);
     } else if (action === 'start' && host && !match && state.players.length >= onlineGames[gameId].minPlayers) {
@@ -135,7 +137,10 @@ export async function onlineCommand(store: OnlineStore, input: Record<string, un
     }
     if (nextState === state) return { room: projection(room, viewer) };
     const next = { ...room, revision: room.revision + 1, state: nextState };
-    if (await store.replace(next, room.revision)) return { room: projection(next, viewer) };
+    if (await store.replace(next, room.revision)) {
+      if (expired && action === 'play') throw new RoomError('O tempo desta jogada acabou.', 409);
+      return { room: projection(next, viewer) };
+    }
   }
   throw new RoomError('A sala está recebendo jogadas. Tente novamente.', 409);
 }

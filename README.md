@@ -43,7 +43,9 @@ O projeto inclui a configuração de deploy no Vercel e workflows do GitHub Acti
 
 ## Jogos online
 
-Abra **Jogar online**, escolha **Sintonia** ou **Quem é mais provável?** e selecione 3, 5 ou 8 rodadas. Crie a sala e compartilhe o código com o grupo. Sintonia começa com duas pessoas e Quem é mais provável? começa com três. Cada sala aceita até dez pessoas. Cada navegador guarda sua própria sessão para reabrir a sala.
+Abra **Jogar online**, escolha **O Impostor**, **Sintonia** ou **Quem é mais provável?** e selecione 3, 5 ou 8 rodadas. Crie a sala e compartilhe o link de convite ou o código com o grupo. Cada pessoa joga pelo navegador do próprio celular, de onde estiver. Sintonia começa com duas pessoas. Os outros dois jogos começam com três, e todas as salas aceitam até dez. Cada navegador guarda sua sessão para reabrir a sala.
+
+Em **O Impostor**, cada pessoa confirma que viu seu cartão secreto. No início de cada turno, o jogo conta 3 segundos e libera o campo de resposta só para o jogador da vez, que tem 45 segundos para enviar uma palavra ou frase. Depois dos turnos, o grupo vota pelo celular, e o jogo revela os papéis e o resultado.
 
 O app usa a função `caos-sintonia` do projeto Supabase configurado. Para usar outro projeto, defina `EXPO_PUBLIC_SUPABASE_URL` e, se o gateway exigir, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ao gerar o app. A função usa as credenciais fornecidas pelo ambiente de execução. Execute apenas a migração deste app no projeto de destino.
 

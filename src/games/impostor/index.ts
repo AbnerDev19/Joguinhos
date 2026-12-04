@@ -22,13 +22,15 @@ export function isImpostorHandoff(state: ImpostorState): boolean {
   return state.phase === 'reveal' || state.phase === 'clues'
 }
 
-export function impostorPrivateCard(state: ImpostorState, playerId: string): string | undefined {
+type PrivateCardState = Pick<ImpostorState, 'players' | 'word' | 'impostors' | 'theme'> & Pick<GameState, 'phase'>
+
+export function impostorPrivateCard(state: PrivateCardState, playerId: string): string | undefined {
   if (state.phase === 'result' || !state.players.some(player => player.id === playerId)) return undefined
   if (state.impostors.includes(playerId)) return 'Impostor'
   return answerFormat(state.word) ? state.word : `Palavra secreta: ${state.word}`
 }
 
-export function impostorPrivateClue(state: ImpostorState, playerId: string): string | undefined {
+export function impostorPrivateClue(state: PrivateCardState, playerId: string): string | undefined {
   return state.phase !== 'result' && state.impostors.includes(playerId) ? clueForCard(state.word, state.theme) : undefined
 }
 
